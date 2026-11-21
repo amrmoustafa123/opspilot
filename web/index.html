@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>OpsPilot — Autonomous K8s & AI Self-Healing Guardian</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; max-width: 820px; margin: 2rem auto; padding: 0 1rem; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 1.25rem; margin-bottom: 1rem; }
+    button { background: #ef4444; color: white; border: none; padding: 0.7rem 1.2rem; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #dc2626; }
+    .badge { padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.8rem; background: #10b981; color: #052e16; font-weight: 700; }
+    pre { background: #020617; padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>🛡️ OpsPilot — Autonomous Cloud Guardian</h1>
+  <p>Live Kubernetes (k3s) control plane + Guardrailed AI SRE Agent built in <strong>Go</strong>.</p>
+  <div class="card">
+    <h3>Live Cluster Pods <span class="badge" id="status">HEALTHY</span></h3>
+    <div id="pods">Loading pods...</div>
+  </div>
+  <div class="card">
+    <h3>Interactive Recruiter Demo</h3>
+    <p>Simulate a service crash and watch the Go AI Agent diagnose and heal the cluster automatically.</p>
+    <button onclick="simulateChaos()">💥 Simulate Service Outage</button>
+    <pre id="log">Ready. Waiting for telemetry events...</pre>
+  </div>
+  <script>
+    async function refresh() {
+      const res = await fetch('/api/pods');
+      const pods = await res.json();
+      document.getElementById('pods').innerHTML = pods.map(p =>
+        `<div>• <strong>${p.name}</strong> — Phase: ${p.phase} (Restarts: ${p.restarts})</div>`
+      ).join('');
+    }
+    async function simulateChaos() {
+      const log = document.getElementById('log');
+      log.textContent = '1. Injecting fault into demo workload...\n';
+      const res = await fetch('/api/chaos', { method: 'POST' });
+      const data = await res.json();
+      log.textContent += JSON.stringify(data, null, 2);
+      refresh();
+    }
+    refresh(); setInterval(refresh, 4000);
+  </script>
+</body>
+</html>

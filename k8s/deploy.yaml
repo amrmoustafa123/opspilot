@@ -1,0 +1,104 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opspilot-sa
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: opspilot-role
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list", "watch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: opspilot-binding
+subjects:
+  - kind: ServiceAccount
+    name: opspilot-sa
+roleRef:
+  kind: Role
+  name: opspilot-role
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: demo-worker
+  template:
+    metadata:
+      labels:
+        app: demo-worker
+    spec:
+      containers:
+        - name: worker
+          image: traefik/whoami:latest
+          ports:
+            - containerPort: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opspilot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: opspilot
+  template:
+    metadata:
+      labels:
+        app: opspilot
+    spec:
+      serviceAccountName: opspilot-sa
+      containers:
+        - name: opspilot
+          image: opspilot:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opspilot-svc
+spec:
+  selector:
+    app: opspilot
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: opspilot-ingress
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - novovps.deni.ftp.sh
+      secretName: opspilot-tls
+  rules:
+    - host: novovps.deni.ftp.sh
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: opspilot-svc
+                port:
+                  number: 80
