@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"math/rand"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -27,6 +28,8 @@ type Incident struct {
 	Timestamp  string       `json:"timestamp"`
 	TargetPod  string       `json:"target_pod"`
 	TargetName string       `json:"target_name"`
+	Severity   string       `json:"severity"`
+	Scenario   string       `json:"scenario"`
 	Diagnosis  ai.Diagnosis `json:"diagnosis"`
 	AutoHealed bool         `json:"auto_healed"`
 	MTTRMs     int64        `json:"mttr_ms"`
@@ -38,6 +41,19 @@ var (
 	incidentsMu sync.RWMutex
 	incidents   []Incident
 )
+
+var outageScenarios = []struct {
+	Severity string
+	Name     string
+	Impact   string
+	Copies   int
+}{
+	{"Minor", "Slow checkout response", "One customer request slows down", 1},
+	{"Moderate", "Checkout process panic", "One shop copy becomes unavailable", 1},
+	{"Major", "NovaStore replica failure", "Most shop traffic loses one replica", 2},
+	{"Critical", "Region-level service degradation", "Both shop replicas become unavailable", 2},
+	{"Catastrophic", "Complete NovaStore outage", "The storefront has no healthy shop copies", 2},
+}
 
 func main() {
 	k8sClient, err := k8s.NewInCluster()
@@ -125,20 +141,42 @@ func main() {
 		defer cancel()
 
 		pods, _ := k8sClient.ListPods(ctx, "default")
-		var target string
-		for _, p := range pods {
-			if strings.HasPrefix(p.Name, "demo-store") && p.Phase == "Running" {
-				target = p.Name
-				break
+		requested := r.URL.Query().Get("severity")
+		scenarioIndex := rand.Intn(len(outageScenarios))
+		if requested == "random" || requested == "" {
+			scenarioIndex = rand.Intn(len(outageScenarios))
+		} else {
+			for i, scenario := range outageScenarios {
+				if strings.EqualFold(requested, scenario.Severity) {
+					scenarioIndex = i
+					break
+				}
 			}
 		}
+		scenario := outageScenarios[scenarioIndex]
 
-		incID := fmt.Sprintf("INC-%d", time.Now().Unix()%10000)
+		var targets []string
+		for _, p := range pods {
+			if strings.HasPrefix(p.Name, "demo-store") && p.Phase == "Running" {
+				targets = append(targets, p.Name)
+				if len(targets) >= scenario.Copies {
+					break
+				}
+			}
+		}
+		target := ""
+		if len(targets) > 0 {
+			target = targets[0]
+		}
+
+		incID := fmt.Sprintf("INC-%06d", time.Now().UnixNano()%1000000)
 		inc := Incident{
 			ID:         incID,
 			Timestamp:  time.Now().Format("15:04:05"),
 			TargetPod:  target,
 			TargetName: k8s.HumanPodName(target),
+			Severity:   scenario.Severity,
+			Scenario:   scenario.Name,
 			Status:     "Triage in progress",
 			Timeline: []string{
 				"Checkout traffic anomaly observed",
@@ -152,7 +190,9 @@ func main() {
 
 		// 1. Actually crash the live NovaStore container via HTTP /crash
 		client := &http.Client{Timeout: 2 * time.Second}
-		_, _ = client.Post("http://demo-store-svc/crash", "text/plain", nil)
+		for i := 0; i < len(targets); i++ {
+			_, _ = client.Post("http://demo-store-svc/crash", "text/plain", nil)
+		}
 		time.Sleep(350 * time.Millisecond)
 
 		incidentsMu.Lock()
@@ -167,7 +207,7 @@ func main() {
 		incidentsMu.Unlock()
 
 		// 2. Run AI Agent diagnosis & recycle crashed pod so fresh container spawns immediately
-		telemetry := fmt.Sprintf("Container %s exited with code 1 (process panic) while serving live checkout traffic", target)
+		telemetry := fmt.Sprintf("%s incident: %s; %d NovaStore copy/copies exited with code 1 while serving live checkout traffic", scenario.Severity, scenario.Name, len(targets))
 		diag := ai.AnalyzeIncident(ctx, telemetry)
 		time.Sleep(450 * time.Millisecond)
 
@@ -183,9 +223,13 @@ func main() {
 				}
 			}
 			incidentsMu.Unlock()
-			if err := k8sClient.DeletePod(ctx, "default", target); err == nil {
-				healed = true
+			deletedAny := false
+			for _, podName := range targets {
+				if err := k8sClient.DeletePod(ctx, "default", podName); err == nil {
+					deletedAny = true
+				}
 			}
+			healed = deletedAny
 		}
 
 		if healed {
@@ -197,13 +241,16 @@ func main() {
 					continue
 				}
 				runningNewPod := false
+				runningStorePods := 0
 				for _, pod := range pods {
-					if strings.HasPrefix(pod.Name, "demo-store") && pod.Name != target && pod.Phase == "Running" {
-						runningNewPod = true
-						break
+					if strings.HasPrefix(pod.Name, "demo-store") && pod.Phase == "Running" {
+						runningStorePods++
+						if pod.Name != target {
+							runningNewPod = true
+						}
 					}
 				}
-				if runningNewPod {
+				if runningNewPod && runningStorePods >= 2 {
 					replacementReady = true
 					break
 				}
