@@ -1,342 +1,119 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpsPilot — Autonomous K8s & AI SRE Control Plane</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpsPilot — Production Operations</title>
   <style>
-    :root {
-      --bg: #020617;
-      --panel: #0f172a;
-      --card: #090d1a;
-      --border: #1e293b;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --dim: #64748b;
-      --indigo: #6366f1;
-      --indigo-bg: rgba(99,102,241,0.14);
-      --green: #34d399;
-      --green-bg: rgba(16,185,129,0.14);
-      --amber: #fbbf24;
-      --amber-bg: rgba(245,158,11,0.14);
-      --rose: #e11d48;
-      --rose-hover: #f43f5e;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.5;
-      min-height: 100vh;
-    }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-    header {
-      position: sticky; top: 0; z-index: 10;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-    }
-    .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
-    .nav {
-      display: flex; flex-wrap: wrap; align-items: center;
-      justify-content: space-between; gap: 16px; padding: 14px 20px;
-    }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .logo {
-      width: 40px; height: 40px; border-radius: 10px;
-      background: linear-gradient(135deg, #4f46e5, #6366f1);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 20px; font-weight: 700;
-      box-shadow: 0 8px 20px rgba(79,70,229,0.35);
-    }
-    .title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
-    h2 { font-size: 15px; font-weight: 600; }
-    .sub { font-size: 12px; color: var(--muted); }
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 11px; font-weight: 600; padding: 3px 10px;
-      border-radius: 999px; border: 1px solid var(--border);
-      background: #1e293b; color: #cbd5e1;
-    }
-    .pill-green { background: var(--green-bg); color: var(--green); border-color: rgba(52,211,153,0.35); }
-    .pill-amber { background: var(--amber-bg); color: var(--amber); border-color: rgba(251,191,36,0.35); }
-    .pill-indigo { background: var(--indigo-bg); color: #a5b4fc; border-color: rgba(99,102,241,0.35); }
-    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
-    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
-    .dot.err { background: var(--rose); }
-    button {
-      border: 0; border-radius: 8px; font-weight: 600; cursor: pointer;
-      transition: background 0.15s, opacity 0.15s;
-    }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-chaos {
-      background: var(--rose); color: #fff; padding: 9px 16px; font-size: 13px;
-      box-shadow: 0 6px 18px rgba(225,29,72,0.3);
-    }
-    .btn-chaos:hover:not(:disabled) { background: var(--rose-hover); }
-    .btn-sm {
-      background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
-      padding: 5px 10px; font-size: 12px;
-    }
-    .btn-sm:hover { background: #334155; }
-    main { padding: 24px 20px 48px; display: flex; flex-direction: column; gap: 20px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
-    .panel {
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 12px; padding: 18px;
-    }
-    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-    .kpi-val { font-size: 26px; font-weight: 700; margin: 4px 0; }
-    .kpi-sub { font-size: 12px; color: var(--dim); }
-    .panel-head {
-      display: flex; align-items: flex-start; justify-content: space-between;
-      gap: 12px; margin-bottom: 14px;
-    }
-    .stack { display: flex; flex-direction: column; gap: 10px; }
-    .item-card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 9px; padding: 12px 14px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    }
-    .inc-card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 9px; padding: 14px;
-      display: flex; flex-direction: column; gap: 8px;
-    }
-    .inc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .store-box {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 9px; padding: 16px; min-height: 170px;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .empty {
-      text-align: center; color: var(--dim); font-size: 13px;
-      padding: 28px 16px; border: 1px dashed var(--border); border-radius: 9px;
-    }
-    .tag {
-      font-size: 10px; padding: 2px 6px; border-radius: 4px;
-      background: #1e293b; color: var(--muted);
-    }
+    :root{--canvas:#f4f6f8;--surface:#fff;--border:#dde3e8;--ink:#17212b;--muted:#667480;--nav:#101820;--nav2:#1a2530;--blue:#1769aa;--green:#16825d;--amber:#9a6700;--red:#b42318}
+    *{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:14px}.shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+    aside{background:var(--nav);color:#dfe7ed;padding:18px 14px}.brand{height:42px;display:flex;align-items:center;gap:10px;padding:0 8px;font-weight:700}.mark{width:27px;height:27px;border:1px solid #6e8799;border-radius:6px;display:grid;place-items:center;color:#a7c4d8}.env{margin:16px 8px 10px;color:#8293a1;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.navitem{height:38px;border-radius:5px;padding:0 10px;display:flex;align-items:center;gap:9px;color:#bbc8d1;text-decoration:none}.navitem.active{background:var(--nav2);color:#fff}.navitem b{width:18px;text-align:center;font-size:12px}.sidefoot{position:absolute;bottom:18px;width:192px;color:#8293a1;font-size:12px}.sidefoot div{display:flex;justify-content:space-between;margin:7px 8px}
+    main{min-width:0}.topbar{height:58px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px}.title{font-size:17px;font-weight:700}.toplinks{display:flex;align-items:center;gap:10px}.live{font-size:12px;color:var(--green);display:flex;align-items:center;gap:7px}.live i{width:7px;height:7px;background:var(--green);border-radius:50%;box-shadow:0 0 0 3px #16825d18}.toplinks a,.outage{height:34px;border:1px solid var(--border);border-radius:5px;background:white;color:var(--ink);text-decoration:none;padding:0 11px;display:inline-flex;align-items:center;font-weight:600}.outage{border-color:#cf9d9a;color:var(--red);cursor:pointer}.outage:disabled{opacity:.55}
+    .content{padding:20px 24px 40px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.metric{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:14px 16px}.metric small{color:var(--muted);display:block;margin-bottom:7px}.metric strong{font-size:23px}.metric span{float:right;font-size:12px;color:var(--green)}
+    .layout{display:grid;grid-template-columns:minmax(480px,1.55fr) minmax(320px,.75fr);gap:12px;margin-top:12px}.panel{background:var(--surface);border:1px solid var(--border);border-radius:6px}.panelhead{height:48px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 16px}.panelhead h2{font-size:14px;margin:0}.panelhead span{color:var(--muted);font-size:12px}.table{width:100%;border-collapse:collapse}.table th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em;font-weight:600;height:36px;border-bottom:1px solid var(--border);padding:0 16px}.table td{height:49px;border-bottom:1px solid #edf0f2;padding:0 16px;font-size:13px}.table tr:last-child td{border-bottom:0}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}.badge{display:inline-flex;align-items:center;gap:6px;border-radius:10px;padding:3px 8px;font-size:11px;font-weight:700}.badge.running{background:#e8f4ee;color:#16704f}.badge.pending,.badge.unknown{background:#fff4d6;color:#805400}.badge.failed{background:#fdecea;color:#b42318}.badge i{width:5px;height:5px;border-radius:50%;background:currentColor}
+    .shopcard{margin:12px;border:1px solid var(--border);border-radius:5px;overflow:hidden}.shopbar{height:44px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;background:#fafbfc;border-bottom:1px solid var(--border)}.shopbar strong{font-size:13px}.shopstate{font-size:11px;color:var(--green)}.shopframe{height:210px;background:white}.shopframe iframe{width:100%;height:100%;border:0}.shopactions{height:46px;display:flex;align-items:center;justify-content:flex-end;padding:0 12px;border-top:1px solid var(--border)}.shopactions a{font-size:12px;color:var(--blue);font-weight:700;text-decoration:none}
+    .incidents{padding:12px}.incident{border:1px solid var(--border);border-left-width:3px;border-radius:4px;padding:11px 12px;margin-bottom:8px}.incident:last-child{margin-bottom:0}.incident.healed{border-left-color:var(--green)}.incident.open{border-left-color:var(--amber)}.incmeta{display:flex;justify-content:space-between;margin-bottom:7px}.incmeta strong{font-size:12px}.incmeta span{color:var(--muted);font-size:11px}.incident p{margin:5px 0;color:#46535d;font-size:12px}.incident code{font-size:11px}.empty{height:180px;display:grid;place-items:center;color:var(--muted);text-align:center;font-size:12px}
+    @media(max-width:1050px){.shell{grid-template-columns:1fr}aside{display:none}.layout{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.content{padding:12px}.topbar{padding:0 12px}.toplinks a{display:none}.metrics{grid-template-columns:1fr}.table th:nth-child(3),.table td:nth-child(3){display:none}}
   </style>
 </head>
 <body>
-  <header>
-    <div class="container nav">
-      <div class="brand">
-        <div class="logo">⚡</div>
+<div class="shell">
+  <aside>
+    <div class="brand"><span class="mark">OP</span> OpsPilot</div>
+    <div class="env">Environment</div>
+    <a class="navitem active" href="#"><b>▦</b> Overview</a>
+    <a class="navitem" href="#workloads"><b>◇</b> Workloads</a>
+    <a class="navitem" href="#incidents"><b>↯</b> Incidents</a>
+    <a class="navitem" href="https://novostore.162.248.100.143.nip.io/" target="_blank"><b>↗</b> NovaStore</a>
+    <div class="sidefoot"><div><span>Cluster</span><span>novo / k3s</span></div><div><span>Namespace</span><span>default</span></div></div>
+  </aside>
+  <main>
+    <header class="topbar">
+      <div class="title">Operations Overview</div>
+      <div class="toplinks">
+        <div class="live"><i></i><span id="stream-state">Telemetry connecting</span></div>
+        <a href="https://novostore.162.248.100.143.nip.io/" target="_blank">Open NovaStore ↗</a>
+        <button class="outage" id="chaos-btn" onclick="simulateOutage()">Simulate outage</button>
+      </div>
+    </header>
+    <div class="content">
+      <section class="metrics">
+        <div class="metric"><small>Running workloads</small><strong id="metric-pods">—</strong><span id="metric-pods-detail">live</span></div>
+        <div class="metric"><small>Container restarts</small><strong id="metric-restarts">—</strong><span>total</span></div>
+        <div class="metric"><small>Recorded incidents</small><strong id="metric-incidents">0</strong><span id="metric-recovered">0 recovered</span></div>
+        <div class="metric"><small>Latest MTTR</small><strong id="metric-mttr">—</strong><span>measured</span></div>
+      </section>
+      <section class="layout">
         <div>
-          <div class="title-row">
-            <h1>OpsPilot</h1>
-            <span class="pill pill-green">k3s v1.37 • Live Control Plane</span>
+          <div class="panel" id="workloads">
+            <div class="panelhead"><h2>Kubernetes workloads</h2><span id="server-ts">Last sample —</span></div>
+            <table class="table">
+              <thead><tr><th>Pod</th><th>State</th><th>Restarts</th><th>Service</th></tr></thead>
+              <tbody id="pod-table"><tr><td colspan="4" style="color:#667480">Loading telemetry…</td></tr></tbody>
+            </table>
           </div>
-          <p class="sub">Autonomous Kubernetes Self-Healing &amp; Guardrailed AI SRE Agent</p>
+          <div class="panel shopcard">
+            <div class="shopbar"><strong>NovaStore / Production storefront</strong><span class="shopstate" id="shop-state">Checking service</span></div>
+            <div class="shopframe"><iframe id="shop-preview" title="NovaStore storefront preview" src="https://novostore.162.248.100.143.nip.io/"></iframe></div>
+            <div class="shopactions"><a href="https://novostore.162.248.100.143.nip.io/" target="_blank">Open full storefront in new tab ↗</a></div>
+          </div>
         </div>
-      </div>
-      <div class="controls">
-        <div class="pill">
-          <span id="sse-dot" class="dot"></span>
-          <span id="sse-text">Connecting SSE...</span>
+        <div class="panel" id="incidents">
+          <div class="panelhead"><h2>Incident activity</h2><span>Newest first</span></div>
+          <div class="incidents" id="incident-list"><div class="empty">No incidents recorded.<br>Run an outage simulation to begin.</div></div>
         </div>
-        <button id="chaos-btn" class="btn-chaos" onclick="triggerChaos()">
-          <span id="chaos-label">Simulate Service Outage</span>
-        </button>
-      </div>
+      </section>
     </div>
-  </header>
-
-  <main class="container">
-    <section class="grid-3">
-      <div class="panel">
-        <p class="kpi-label">Active Cluster Workloads</p>
-        <p id="kpi-pods" class="kpi-val">—</p>
-        <p class="kpi-sub">Real-time client-go pod watcher (500ms SSE)</p>
-      </div>
-      <div class="panel">
-        <p class="kpi-label">Auto-Healed Incidents</p>
-        <p id="kpi-healed" class="kpi-val" style="color:var(--green)">0</p>
-        <p class="kpi-sub">Allowlisted actions: restart_pod | scale_up | none</p>
-      </div>
-      <div class="panel">
-        <p class="kpi-label">Latest Recovery MTTR</p>
-        <p id="kpi-mttr" class="kpi-val" style="color:#818cf8">—</p>
-        <p class="kpi-sub">Detection + AI diagnosis + K8s API remediation</p>
-      </div>
-    </section>
-
-    <section class="grid-2">
-      <div class="panel">
-        <div class="panel-head">
-          <div>
-            <h2>Live Kubernetes Pods (default)</h2>
-            <p class="sub">Watch pods terminate and respawn live during fault injection</p>
-          </div>
-          <span id="server-ts" class="pill mono">--:--:--</span>
-        </div>
-        <div id="pod-list" class="stack">
-          <div class="empty">Waiting for cluster telemetry...</div>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <div>
-            <h2>Target Microservice: NovaStore</h2>
-            <p class="sub">Live internal cluster proxy (/api/store-preview)</p>
-          </div>
-          <button class="btn-sm" onclick="refreshStore()">Refresh Probe</button>
-        </div>
-        <div id="store-box" class="store-box">
-          <span class="sub">Probing demo-store-svc...</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <div>
-          <h2>AI SRE Diagnosis &amp; Guardrailed Remediation Log</h2>
-          <p class="sub">Structured JSON output validated against Go policy allowlist before K8s API execution</p>
-        </div>
-        <span class="pill pill-indigo mono">Zero-Shell RBAC Enforced</span>
-      </div>
-      <div id="incident-list" class="stack">
-        <div class="empty">
-          No incidents recorded yet. Click <strong style="color:var(--text)">Simulate Service Outage</strong> above to crash a live NovaStore container (os.Exit(1)) and watch OpsPilot diagnose &amp; recover it.
-        </div>
-      </div>
-    </section>
   </main>
-
-  <script>
-    function esc(str) {
-      return String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-    }
-
-    function renderPods(pods) {
-      const list = document.getElementById('pod-list');
-      const items = Array.isArray(pods) ? pods : [];
-      const running = items.filter(p => p.phase === 'Running').length;
-      document.getElementById('kpi-pods').textContent = `${running} / ${items.length} Running`;
-
-      if (!items.length) {
-        list.innerHTML = '<div class="empty">No pods found in default namespace.</div>';
-        return;
-      }
-
-      list.innerHTML = items.map(p => {
-        const ok = p.phase === 'Running';
-        const pillClass = ok ? 'pill pill-green' : 'pill pill-amber';
-        const role = p.name.startsWith('opspilot') ? 'Control Plane' : 'Target App';
-        return `
-          <div class="item-card">
-            <div>
-              <div class="row">
-                <span class="mono" style="font-size:13px">${esc(p.name)}</span>
-                <span class="tag">${role}</span>
-              </div>
-              <p class="sub" style="margin-top:3px">Container Restarts: <strong style="color:var(--text)">${esc(p.restarts)}</strong></p>
-            </div>
-            <span class="${pillClass}">${esc(p.phase)}</span>
-          </div>`;
-      }).join('');
-    }
-
-    function renderIncidents(incidents) {
-      const list = document.getElementById('incident-list');
-      const items = Array.isArray(incidents) ? incidents : [];
-      const healedCount = items.filter(i => i.auto_healed).length;
-      document.getElementById('kpi-healed').textContent = String(healedCount);
-      if (items.length > 0) {
-        document.getElementById('kpi-mttr').textContent = `${items[0].mttr_ms} ms`;
-      }
-
-      if (!items.length) return;
-
-      list.innerHTML = items.map(inc => {
-        const diag = inc.diagnosis || {};
-        const badge = inc.auto_healed
-          ? '<span class="pill pill-green">Auto-Healed</span>'
-          : '<span class="pill pill-amber">Flagged / Blocked</span>';
-        return `
-          <div class="inc-card">
-            <div class="inc-top">
-              <div class="row">
-                <span class="mono" style="font-size:12px;font-weight:700;color:#818cf8">${esc(inc.id)}</span>
-                <span class="sub">${esc(inc.timestamp)}</span>
-                <span class="mono sub">Target: ${esc(inc.target_pod || 'none')}</span>
-              </div>
-              <div class="row">
-                <span class="pill mono">action: ${esc(diag.action)}</span>
-                <span class="mono sub">MTTR: ${esc(inc.mttr_ms)}ms</span>
-                ${badge}
-              </div>
-            </div>
-            <p style="font-size:13px"><strong>Root Cause:</strong> ${esc(diag.root_cause)}</p>
-            <p class="sub"><strong>AI Reasoning:</strong> ${esc(diag.reasoning)}</p>
-          </div>`;
-      }).join('');
-    }
-
-    async function refreshStore() {
-      const box = document.getElementById('store-box');
-      try {
-        const res = await fetch('/api/store-preview', { cache: 'no-store' });
-        box.innerHTML = await res.text();
-      } catch (e) {
-        box.innerHTML = '<div class="sub" style="color:#fb7185">Proxy probe failed.</div>';
-      }
-    }
-
-    async function triggerChaos() {
-      const btn = document.getElementById('chaos-btn');
-      const label = document.getElementById('chaos-label');
-      btn.disabled = true;
-      label.textContent = 'Injecting Fault & Diagnosing...';
-      try {
-        await fetch('/api/chaos', { method: 'POST' });
-        await refreshStore();
-      } finally {
-        setTimeout(() => {
-          btn.disabled = false;
-          label.textContent = 'Simulate Service Outage';
-          refreshStore();
-        }, 1200);
-      }
-    }
-
-    function connectSSE() {
-      const es = new EventSource('/api/events');
-      const dot = document.getElementById('sse-dot');
-      const txt = document.getElementById('sse-text');
-
-      es.onopen = () => {
-        dot.className = 'dot ok';
-        txt.textContent = 'Live SSE Stream (500ms)';
-      };
-
-      es.onmessage = (ev) => {
-        try {
-          const data = JSON.parse(ev.data);
-          if (data.server_ts) document.getElementById('server-ts').textContent = data.server_ts;
-          renderPods(data.pods);
-          renderIncidents(data.incidents);
-        } catch (_) {}
-      };
-
-      es.onerror = () => {
-        dot.className = 'dot err';
-        txt.textContent = 'Reconnecting SSE...';
-      };
-    }
-
-    connectSSE();
-    refreshStore();
-    setInterval(refreshStore, 2500);
-  </script>
+</div>
+<script>
+function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function podType(name){if(name.startsWith('demo-store'))return 'nova-store';if(name.startsWith('opspilot'))return 'control-plane';return 'system'}
+function renderPods(pods){
+  const list=Array.isArray(pods)?pods:[];
+  const running=list.filter(p=>p.phase==='Running').length;
+  const restarts=list.reduce((n,p)=>n+(Number(p.restarts)||0),0);
+  document.getElementById('metric-pods').textContent=running+' / '+list.length;
+  document.getElementById('metric-pods-detail').textContent=running===list.length?'healthy':'degraded';
+  document.getElementById('metric-restarts').textContent=restarts;
+  const el=document.getElementById('pod-table');
+  el.innerHTML=list.length?list.map(p=>{
+    const cls=p.phase==='Running'?'running':p.phase==='Pending'?'pending':'failed';
+    return `<tr><td class="mono">${esc(p.name)}</td><td><span class="badge ${cls}"><i></i>${esc(p.phase)}</span></td><td>${esc(p.restarts)}</td><td>${esc(podType(p.name))}</td></tr>`;
+  }).join(''):'<tr><td colspan="4" style="color:#667480">No workloads observed</td></tr>';
+}
+function renderIncidents(items){
+  const inc=Array.isArray(items)?items:[];
+  document.getElementById('metric-incidents').textContent=inc.length;
+  const healed=inc.filter(i=>i.auto_healed).length;
+  document.getElementById('metric-recovered').textContent=healed+' recovered';
+  if(inc.length)document.getElementById('metric-mttr').textContent=(inc[0].mttr_ms/1000).toFixed(2)+' s';
+  const el=document.getElementById('incident-list');
+  if(!inc.length)return;
+  el.innerHTML=inc.map(i=>{
+    const d=i.diagnosis||{};
+    return `<article class="incident ${i.auto_healed?'healed':'open'}"><div class="incmeta"><strong>${esc(i.id)} · ${i.auto_healed?'RECOVERED':'REMEDIATION BLOCKED'}</strong><span>${esc(i.timestamp)}</span></div><p><strong>Target</strong> <code>${esc(i.target_pod||'—')}</code></p><p><strong>Cause:</strong> ${esc(d.root_cause||'No diagnosis available')}</p><p><strong>Action:</strong> ${esc(d.action||'none')} · MTTR ${esc(i.mttr_ms)} ms</p></article>`;
+  }).join('');
+}
+async function checkStore(){
+  try{const r=await fetch('https://novostore.162.248.100.143.nip.io/api/status',{cache:'no-store'});const d=await r.json();document.getElementById('shop-state').textContent=r.ok?'Healthy · '+d.hostname:'Unavailable'}catch(e){document.getElementById('shop-state').textContent='Unavailable'}
+}
+async function simulateOutage(){
+  const b=document.getElementById('chaos-btn');b.disabled=true;b.textContent='Injecting outage…';
+  try{
+    await fetch('/api/chaos',{method:'POST'});
+    setTimeout(()=>document.getElementById('shop-preview').src='https://novostore.162.248.100.143.nip.io/?t='+Date.now(),800);
+  }finally{setTimeout(()=>{b.disabled=false;b.textContent='Simulate outage';checkStore()},1600)}
+}
+function connectSSE(){
+  const es=new EventSource('/api/events');
+  es.onopen=()=>{document.getElementById('stream-state').textContent='Live telemetry'};
+  es.onmessage=e=>{
+    try{const d=JSON.parse(e.data);renderPods(d.pods);renderIncidents(d.incidents);if(d.server_ts)document.getElementById('server-ts').textContent='Last sample '+d.server_ts}catch(_){}
+  };
+  es.onerror=()=>document.getElementById('stream-state').textContent='Reconnecting';
+}
+connectSSE();checkStore();setInterval(checkStore,5000);
+</script>
 </body>
 </html>
