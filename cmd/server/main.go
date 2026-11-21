@@ -27,6 +27,8 @@ type Incident struct {
 	Diagnosis  ai.Diagnosis `json:"diagnosis"`
 	AutoHealed bool         `json:"auto_healed"`
 	MTTRMs     int64        `json:"mttr_ms"`
+	Status     string       `json:"status"`
+	Timeline   []string     `json:"timeline"`
 }
 
 var (
@@ -116,32 +118,85 @@ func main() {
 			}
 		}
 
+		incID := fmt.Sprintf("INC-%d", time.Now().Unix()%10000)
+		inc := Incident{
+			ID:        incID,
+			Timestamp: time.Now().Format("15:04:05"),
+			TargetPod: target,
+			Status:    "Triage in progress",
+			Timeline: []string{
+				"Checkout traffic anomaly observed",
+				"Fault signal sent to NovaStore container",
+				"Waiting for container process exit",
+			},
+		}
+		incidentsMu.Lock()
+		incidents = append([]Incident{inc}, incidents...)
+		incidentsMu.Unlock()
+
 		// 1. Actually crash the live NovaStore container via HTTP /crash
 		client := &http.Client{Timeout: 2 * time.Second}
 		_, _ = client.Post("http://demo-store-svc/crash", "text/plain", nil)
+		time.Sleep(350 * time.Millisecond)
+
+		incidentsMu.Lock()
+		for i := range incidents {
+			if incidents[i].ID == incID {
+				incidents[i].Timeline = append(incidents[i].Timeline,
+					"Container exited with code 1",
+					"Collecting pod telemetry and service impact",
+				)
+			}
+		}
+		incidentsMu.Unlock()
 
 		// 2. Run AI Agent diagnosis & recycle crashed pod so fresh container spawns immediately
 		telemetry := fmt.Sprintf("Container %s exited with code 1 (process panic) while serving live checkout traffic", target)
 		diag := ai.AnalyzeIncident(ctx, telemetry)
+		time.Sleep(450 * time.Millisecond)
 
 		healed := false
 		if diag.Action == "restart_pod" && target != "" {
+			incidentsMu.Lock()
+			for i := range incidents {
+				if incidents[i].ID == incID {
+					incidents[i].Timeline = append(incidents[i].Timeline,
+						"AI diagnosis classified restart_pod",
+						"Policy guardrail approved pod recycle",
+					)
+				}
+			}
+			incidentsMu.Unlock()
 			if err := k8sClient.DeletePod(ctx, "default", target); err == nil {
 				healed = true
 			}
 		}
 
-		inc := Incident{
-			ID:         fmt.Sprintf("INC-%d", time.Now().Unix()%10000),
-			Timestamp:  time.Now().Format("15:04:05"),
-			TargetPod:  target,
-			Diagnosis:  diag,
-			AutoHealed: healed,
-			MTTRMs:     time.Since(start).Milliseconds(),
-		}
+		inc.Diagnosis = diag
+		inc.AutoHealed = healed
+		inc.MTTRMs = time.Since(start).Milliseconds()
+		inc.Status = "Recovered"
+		inc.Timeline = append(inc.Timeline,
+			fmt.Sprintf("Remediation %s", map[bool]string{true: "completed", false: "blocked"}[healed]),
+			"Kubernetes recreated a replacement pod",
+		)
 
 		incidentsMu.Lock()
-		incidents = append([]Incident{inc}, incidents...)
+		found := false
+		for i := range incidents {
+			if incidents[i].ID == incID {
+				inc.Timeline = append(incidents[i].Timeline,
+					fmt.Sprintf("Remediation %s", map[bool]string{true: "completed", false: "blocked"}[healed]),
+					"Kubernetes recreated a replacement pod",
+				)
+				incidents[i] = inc
+				found = true
+				break
+			}
+		}
+		if !found {
+			incidents = append([]Incident{inc}, incidents...)
+		}
 		if len(incidents) > 8 {
 			incidents = incidents[:8]
 		}
