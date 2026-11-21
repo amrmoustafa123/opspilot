@@ -46,7 +46,7 @@ func (c *Client) ListPods(ctx context.Context, namespace string) ([]PodStatus, e
 		}
 		out = append(out, PodStatus{
 			Name:        p.Name,
-			DisplayName: humanPodName(p.Name),
+			DisplayName: HumanPodName(p.Name),
 			Phase:       string(p.Status.Phase),
 			Restarts:    restarts,
 		})
@@ -58,7 +58,7 @@ func (c *Client) DeletePod(ctx context.Context, namespace, name string) error {
 	return c.cs.CoreV1().Pods(namespace).Delete(ctx, name, metav1.DeleteOptions{})
 }
 
-func humanPodName(hostname string) string {
+func HumanPodName(hostname string) string {
 	adjectives := []string{"Amber", "Autumn", "Cedar", "Copper", "Golden", "Mossy", "North", "River", "Silver", "Willow"}
 	nouns := []string{"Badger", "Falcon", "Fox", "Harbor", "Heron", "Lantern", "Oak", "Pine", "Robin", "Trail"}
 	h := fnv.New32a()

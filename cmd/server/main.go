@@ -26,6 +26,7 @@ type Incident struct {
 	ID         string       `json:"id"`
 	Timestamp  string       `json:"timestamp"`
 	TargetPod  string       `json:"target_pod"`
+	TargetName string       `json:"target_name"`
 	Diagnosis  ai.Diagnosis `json:"diagnosis"`
 	AutoHealed bool         `json:"auto_healed"`
 	MTTRMs     int64        `json:"mttr_ms"`
@@ -134,10 +135,11 @@ func main() {
 
 		incID := fmt.Sprintf("INC-%d", time.Now().Unix()%10000)
 		inc := Incident{
-			ID:        incID,
-			Timestamp: time.Now().Format("15:04:05"),
-			TargetPod: target,
-			Status:    "Triage in progress",
+			ID:         incID,
+			Timestamp:  time.Now().Format("15:04:05"),
+			TargetPod:  target,
+			TargetName: k8s.HumanPodName(target),
+			Status:     "Triage in progress",
 			Timeline: []string{
 				"Checkout traffic anomaly observed",
 				"Fault signal sent to NovaStore container",
