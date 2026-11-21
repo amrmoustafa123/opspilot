@@ -1,180 +1,342 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OpsPilot — Autonomous K8s & AI SRE Control Plane</title>
-  <script src="https://tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #020617;
+      --panel: #0f172a;
+      --card: #090d1a;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --indigo: #6366f1;
+      --indigo-bg: rgba(99,102,241,0.14);
+      --green: #34d399;
+      --green-bg: rgba(16,185,129,0.14);
+      --amber: #fbbf24;
+      --amber-bg: rgba(245,158,11,0.14);
+      --rose: #e11d48;
+      --rose-hover: #f43f5e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+    .nav {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 16px; padding: 14px 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 700;
+      box-shadow: 0 8px 20px rgba(79,70,229,0.35);
+    }
+    .title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    h2 { font-size: 15px; font-weight: 600; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600; padding: 3px 10px;
+      border-radius: 999px; border: 1px solid var(--border);
+      background: #1e293b; color: #cbd5e1;
+    }
+    .pill-green { background: var(--green-bg); color: var(--green); border-color: rgba(52,211,153,0.35); }
+    .pill-amber { background: var(--amber-bg); color: var(--amber); border-color: rgba(251,191,36,0.35); }
+    .pill-indigo { background: var(--indigo-bg); color: #a5b4fc; border-color: rgba(99,102,241,0.35); }
+    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.err { background: var(--rose); }
+    button {
+      border: 0; border-radius: 8px; font-weight: 600; cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-chaos {
+      background: var(--rose); color: #fff; padding: 9px 16px; font-size: 13px;
+      box-shadow: 0 6px 18px rgba(225,29,72,0.3);
+    }
+    .btn-chaos:hover:not(:disabled) { background: var(--rose-hover); }
+    .btn-sm {
+      background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
+      padding: 5px 10px; font-size: 12px;
+    }
+    .btn-sm:hover { background: #334155; }
+    main { padding: 24px 20px 48px; display: flex; flex-direction: column; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px;
+    }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi-val { font-size: 26px; font-weight: 700; margin: 4px 0; }
+    .kpi-sub { font-size: 12px; color: var(--dim); }
+    .panel-head {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 12px; margin-bottom: 14px;
+    }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .item-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; padding: 12px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .inc-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; padding: 14px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .inc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .store-box {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; padding: 16px; min-height: 170px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .empty {
+      text-align: center; color: var(--dim); font-size: 13px;
+      padding: 28px 16px; border: 1px dashed var(--border); border-radius: 9px;
+    }
+    .tag {
+      font-size: 10px; padding: 2px 6px; border-radius: 4px;
+      background: #1e293b; color: var(--muted);
+    }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
-  <!-- Top Navbar -->
-  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-10">
-    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="h-9 w-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-lg shadow-lg shadow-indigo-500/20">⚡</div>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <div class="logo">⚡</div>
         <div>
-          <h1 class="text-lg font-bold tracking-tight">OpsPilot <span class="text-xs font-normal text-indigo-400 bg-indigo-950 border border-indigo-800 px-2 py-0.5 rounded-full ml-1">Go + k3s + AI Agent</span></h1>
-          <p class="text-xs text-slate-400">Autonomous Cloud Self-Healing & Guardrailed SRE Control Plane</p>
+          <div class="title-row">
+            <h1>OpsPilot</h1>
+            <span class="pill pill-green">k3s v1.37 • Live Control Plane</span>
+          </div>
+          <p class="sub">Autonomous Kubernetes Self-Healing &amp; Guardrailed AI SRE Agent</p>
         </div>
       </div>
-      <div class="flex items-center gap-4 text-xs">
-        <span id="sse-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/70 text-emerald-400 border border-emerald-800/60">
-          <span class="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span> SSE Live Stream
-        </span>
-        <span class="text-slate-400">Last sync: <strong id="sync-time" class="text-slate-200">--:--:--</strong></span>
+      <div class="controls">
+        <div class="pill">
+          <span id="sse-dot" class="dot"></span>
+          <span id="sse-text">Connecting SSE...</span>
+        </div>
+        <button id="chaos-btn" class="btn-chaos" onclick="triggerChaos()">
+          <span id="chaos-label">Simulate Service Outage</span>
+        </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-6xl mx-auto px-4 py-8 space-y-6">
-    <!-- Recruiter Interactive Hero Banner -->
-    <section class="rounded-xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950/40 p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-      <div class="space-y-1.5 max-w-2xl">
-        <h2 class="text-xl font-semibold text-white">Interactive Self-Healing Sandbox</h2>
-        <p class="text-sm text-slate-300 leading-relaxed">
-          Click <strong class="text-rose-400">Simulate Service Outage</strong> to inject a critical fault into a live worker container. Watch the <strong>Go AI Agent</strong> inspect telemetry, validate recovery actions against a deterministic safety policy, and heal the cluster automatically.
-        </p>
+  <main class="container">
+    <section class="grid-3">
+      <div class="panel">
+        <p class="kpi-label">Active Cluster Workloads</p>
+        <p id="kpi-pods" class="kpi-val">—</p>
+        <p class="kpi-sub">Real-time client-go pod watcher (500ms SSE)</p>
       </div>
-      <button id="chaos-btn" onclick="triggerChaos()" class="shrink-0 bg-rose-600 hover:bg-rose-500 active:scale-95 transition text-white font-semibold px-5 py-3 rounded-lg shadow-lg shadow-rose-600/20 flex items-center gap-2 cursor-pointer">
-        <span>💥</span> <span id="chaos-label">Simulate Service Outage</span>
-      </button>
-    </section>
-
-    <!-- Live Architecture Topology Grid -->
-    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <!-- Topology Column (2/3 width) -->
-      <div class="lg:col-span-2 rounded-xl border border-slate-800 bg-slate-900/60 p-6 space-y-5">
-        <div class="flex items-center justify-between">
-          <h3 class="font-semibold text-slate-200 flex items-center gap-2">🌐 Live Kubernetes Cluster Topology</h3>
-          <span id="cluster-health" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800">All Systems Operational</span>
-        </div>
-
-        <!-- Visual Flow Diagram -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center pt-2">
-          <!-- Edge Ingress Node -->
-          <div class="rounded-lg border border-sky-800/60 bg-sky-950/20 p-4 text-center space-y-1">
-            <div class="text-xs uppercase tracking-wider text-sky-400 font-semibold">Edge Ingress</div>
-            <div class="font-bold text-sm">Traefik + Let's Encrypt</div>
-            <div class="text-xs text-slate-400">TLS 1.3 Auto-Provisioned</div>
-          </div>
-
-          <!-- Go AI Control Plane Node -->
-          <div class="rounded-lg border border-indigo-700/70 bg-indigo-950/30 p-4 text-center space-y-1 shadow-inner">
-            <div class="text-xs uppercase tracking-wider text-indigo-400 font-semibold">Control Plane</div>
-            <div class="font-bold text-sm">OpsPilot Go Engine</div>
-            <div class="text-xs text-slate-400">client-go + Policy Guardrails</div>
-          </div>
-
-          <!-- Target Workloads Column -->
-          <div id="pod-nodes" class="space-y-2.5">
-            <div class="text-xs text-slate-400 text-center">Connecting to k3s stream...</div>
-          </div>
-        </div>
+      <div class="panel">
+        <p class="kpi-label">Auto-Healed Incidents</p>
+        <p id="kpi-healed" class="kpi-val" style="color:var(--green)">0</p>
+        <p class="kpi-sub">Allowlisted actions: restart_pod | scale_up | none</p>
       </div>
-
-      <!-- Guardrail Policy Card (1/3 width) -->
-      <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-6 space-y-4">
-        <h3 class="font-semibold text-slate-200 flex items-center gap-2">🛡️ Deterministic AI Guardrails</h3>
-        <p class="text-xs text-slate-400 leading-relaxed">
-          LLMs never receive raw shell or unrestricted cluster access. Every AI diagnosis is validated against a strict Go policy allowlist before execution:
-        </p>
-        <ul class="space-y-2 text-xs">
-          <li class="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
-            <code class="text-emerald-400">restart_pod</code>
-            <span class="text-emerald-400 font-semibold">ALLOWED</span>
-          </li>
-          <li class="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
-            <code class="text-emerald-400">scale_up</code>
-            <span class="text-emerald-400 font-semibold">ALLOWED</span>
-          </li>
-          <li class="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800">
-            <code class="text-rose-400">delete_namespace / exec</code>
-            <span class="text-rose-400 font-semibold">BLOCKED</span>
-          </li>
-        </ul>
+      <div class="panel">
+        <p class="kpi-label">Latest Recovery MTTR</p>
+        <p id="kpi-mttr" class="kpi-val" style="color:#818cf8">—</p>
+        <p class="kpi-sub">Detection + AI diagnosis + K8s API remediation</p>
       </div>
     </section>
 
-    <!-- AI Incident Timeline -->
-    <section class="rounded-xl border border-slate-800 bg-slate-900/60 p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="font-semibold text-slate-200">📋 Autonomous Incident & Remediation Timeline</h3>
-        <span class="text-xs text-slate-400">Real-time audit log</span>
+    <section class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Live Kubernetes Pods (default)</h2>
+            <p class="sub">Watch pods terminate and respawn live during fault injection</p>
+          </div>
+          <span id="server-ts" class="pill mono">--:--:--</span>
+        </div>
+        <div id="pod-list" class="stack">
+          <div class="empty">Waiting for cluster telemetry...</div>
+        </div>
       </div>
-      <div id="timeline" class="space-y-3">
-        <div class="text-sm text-slate-400 border border-dashed border-slate-800 rounded-lg p-6 text-center">
-          No incidents recorded yet. Click <strong>Simulate Service Outage</strong> above to trigger an autonomous investigation.
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Target Microservice: NovaStore</h2>
+            <p class="sub">Live internal cluster proxy (/api/store-preview)</p>
+          </div>
+          <button class="btn-sm" onclick="refreshStore()">Refresh Probe</button>
+        </div>
+        <div id="store-box" class="store-box">
+          <span class="sub">Probing demo-store-svc...</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>AI SRE Diagnosis &amp; Guardrailed Remediation Log</h2>
+          <p class="sub">Structured JSON output validated against Go policy allowlist before K8s API execution</p>
+        </div>
+        <span class="pill pill-indigo mono">Zero-Shell RBAC Enforced</span>
+      </div>
+      <div id="incident-list" class="stack">
+        <div class="empty">
+          No incidents recorded yet. Click <strong style="color:var(--text)">Simulate Service Outage</strong> above to crash a live NovaStore container (os.Exit(1)) and watch OpsPilot diagnose &amp; recover it.
         </div>
       </div>
     </section>
   </main>
 
   <script>
-    const evtSource = new EventSource('/api/events');
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
 
-    evtSource.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      document.getElementById('sync-time').textContent = data.server_ts;
+    function renderPods(pods) {
+      const list = document.getElementById('pod-list');
+      const items = Array.isArray(pods) ? pods : [];
+      const running = items.filter(p => p.phase === 'Running').length;
+      document.getElementById('kpi-pods').textContent = `${running} / ${items.length} Running`;
 
-      const pods = data.pods || [];
-      const allHealthy = pods.length > 0 && pods.every(p => p.phase === 'Running');
-      const healthBadge = document.getElementById('cluster-health');
-      healthBadge.textContent = allHealthy ? 'All Systems Operational' : 'Self-Healing In Progress...';
-      healthBadge.className = allHealthy
-        ? 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800'
-        : 'text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-950 text-amber-400 border border-amber-800 animate-pulse';
+      if (!items.length) {
+        list.innerHTML = '<div class="empty">No pods found in default namespace.</div>';
+        return;
+      }
 
-      document.getElementById('pod-nodes').innerHTML = pods.map(p => {
-        const isRunning = p.phase === 'Running';
-        const border = isRunning ? 'border-emerald-800/70 bg-emerald-950/20' : 'border-amber-600/80 bg-amber-950/30 animate-pulse';
-        const dot = isRunning ? 'bg-emerald-400' : 'bg-amber-400';
+      list.innerHTML = items.map(p => {
+        const ok = p.phase === 'Running';
+        const pillClass = ok ? 'pill pill-green' : 'pill pill-amber';
+        const role = p.name.startsWith('opspilot') ? 'Control Plane' : 'Target App';
         return `
-          <div class="rounded-lg border ${border} p-3 flex items-center justify-between text-xs">
-            <div class="truncate pr-2">
-              <div class="font-mono font-semibold text-slate-200 truncate">${p.name}</div>
-              <div class="text-slate-400">Restarts: ${p.restarts}</div>
+          <div class="item-card">
+            <div>
+              <div class="row">
+                <span class="mono" style="font-size:13px">${esc(p.name)}</span>
+                <span class="tag">${role}</span>
+              </div>
+              <p class="sub" style="margin-top:3px">Container Restarts: <strong style="color:var(--text)">${esc(p.restarts)}</strong></p>
             </div>
-            <span class="shrink-0 flex items-center gap-1.5 font-semibold ${isRunning ? 'text-emerald-400' : 'text-amber-400'}">
-              <span class="h-2 w-2 rounded-full ${dot}"></span>${p.phase}
-            </span>
+            <span class="${pillClass}">${esc(p.phase)}</span>
           </div>`;
       }).join('');
+    }
 
-      const incidents = data.incidents || [];
-      if (incidents.length > 0) {
-        document.getElementById('timeline').innerHTML = incidents.map(inc => `
-          <div class="rounded-lg border border-slate-800 bg-slate-950/80 p-4 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div class="flex items-center gap-2">
-                <span class="font-mono font-bold text-indigo-400">${inc.id}</span>
-                <span class="text-slate-400">at ${inc.timestamp}</span>
-                <span class="px-2 py-0.5 rounded bg-slate-800 font-mono text-slate-300">${inc.target_pod}</span>
-              </div>
-              <span class="px-2.5 py-0.5 rounded-full font-semibold ${inc.auto_healed ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-rose-950 text-rose-400'}">
-                ${inc.auto_healed ? '✓ Auto-Healed in ' + inc.mttr_ms + 'ms' : 'Action Blocked'}
-              </span>
-            </div>
-            <div class="text-sm text-slate-200"><strong>AI Root Cause:</strong> ${inc.diagnosis.root_cause}</div>
-            <div class="text-xs text-slate-400"><strong>Policy Decision (<code class="text-indigo-300">${inc.diagnosis.action}</code>):</strong> ${inc.diagnosis.reasoning}</div>
-          </div>
-        `).join('');
+    function renderIncidents(incidents) {
+      const list = document.getElementById('incident-list');
+      const items = Array.isArray(incidents) ? incidents : [];
+      const healedCount = items.filter(i => i.auto_healed).length;
+      document.getElementById('kpi-healed').textContent = String(healedCount);
+      if (items.length > 0) {
+        document.getElementById('kpi-mttr').textContent = `${items[0].mttr_ms} ms`;
       }
-    };
+
+      if (!items.length) return;
+
+      list.innerHTML = items.map(inc => {
+        const diag = inc.diagnosis || {};
+        const badge = inc.auto_healed
+          ? '<span class="pill pill-green">Auto-Healed</span>'
+          : '<span class="pill pill-amber">Flagged / Blocked</span>';
+        return `
+          <div class="inc-card">
+            <div class="inc-top">
+              <div class="row">
+                <span class="mono" style="font-size:12px;font-weight:700;color:#818cf8">${esc(inc.id)}</span>
+                <span class="sub">${esc(inc.timestamp)}</span>
+                <span class="mono sub">Target: ${esc(inc.target_pod || 'none')}</span>
+              </div>
+              <div class="row">
+                <span class="pill mono">action: ${esc(diag.action)}</span>
+                <span class="mono sub">MTTR: ${esc(inc.mttr_ms)}ms</span>
+                ${badge}
+              </div>
+            </div>
+            <p style="font-size:13px"><strong>Root Cause:</strong> ${esc(diag.root_cause)}</p>
+            <p class="sub"><strong>AI Reasoning:</strong> ${esc(diag.reasoning)}</p>
+          </div>`;
+      }).join('');
+    }
+
+    async function refreshStore() {
+      const box = document.getElementById('store-box');
+      try {
+        const res = await fetch('/api/store-preview', { cache: 'no-store' });
+        box.innerHTML = await res.text();
+      } catch (e) {
+        box.innerHTML = '<div class="sub" style="color:#fb7185">Proxy probe failed.</div>';
+      }
+    }
 
     async function triggerChaos() {
       const btn = document.getElementById('chaos-btn');
       const label = document.getElementById('chaos-label');
       btn.disabled = true;
-label.textContent = 'AI Agent Investigating...';
-try {
-await fetch('/api/chaos', { method: 'POST' });
-} finally {
-setTimeout(() => {
-btn.disabled = false;
-label.textContent = 'Simulate Service Outage';
-}, 1200);
-}
-}
-</script>
+      label.textContent = 'Injecting Fault & Diagnosing...';
+      try {
+        await fetch('/api/chaos', { method: 'POST' });
+        await refreshStore();
+      } finally {
+        setTimeout(() => {
+          btn.disabled = false;
+          label.textContent = 'Simulate Service Outage';
+          refreshStore();
+        }, 1200);
+      }
+    }
+
+    function connectSSE() {
+      const es = new EventSource('/api/events');
+      const dot = document.getElementById('sse-dot');
+      const txt = document.getElementById('sse-text');
+
+      es.onopen = () => {
+        dot.className = 'dot ok';
+        txt.textContent = 'Live SSE Stream (500ms)';
+      };
+
+      es.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (data.server_ts) document.getElementById('server-ts').textContent = data.server_ts;
+          renderPods(data.pods);
+          renderIncidents(data.incidents);
+        } catch (_) {}
+      };
+
+      es.onerror = () => {
+        dot.className = 'dot err';
+        txt.textContent = 'Reconnecting SSE...';
+      };
+    }
+
+    connectSSE();
+    refreshStore();
+    setInterval(refreshStore, 2500);
+  </script>
 </body>
 </html>

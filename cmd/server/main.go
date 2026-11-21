@@ -5,6 +5,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net/http"
@@ -41,7 +42,21 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	// Real-time Server-Sent Events (SSE) stream pushing cluster + incident state every 1.5s
+	// Live proxy to the real NovaStore sample app so recruiters see real container load-balancing & outages
+	mux.HandleFunc("/api/store-preview", func(w http.ResponseWriter, r *http.Request) {
+		client := &http.Client{Timeout: 1500 * time.Millisecond}
+		resp, err := client.Get("http://demo-store-svc/")
+		if err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`<div style="font-family:system-ui;background:#450a0a;color:#fecaca;padding:16px;border-radius:8px;border:1px solid #991b1b;"><strong>🚨 503 SERVICE UNAVAILABLE:</strong> NovaStore container crashed! Waiting for Kubernetes + OpsPilot AI self-healing...</div>`))
+			return
+		}
+		defer resp.Body.Close()
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.Copy(w, resp.Body)
+	})
+
+	// Fast 500ms SSE stream so container drops & new container spawns animate smoothly in real time
 	mux.HandleFunc("/api/events", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("Cache-Control", "no-cache")
@@ -53,7 +68,7 @@ func main() {
 			return
 		}
 
-		ticker := time.NewTicker(1500 * time.Millisecond)
+		ticker := time.NewTicker(500 * time.Millisecond)
 		defer ticker.Stop()
 
 		sendSnapshot := func() {
@@ -82,6 +97,7 @@ func main() {
 		}
 	})
 
+	// Triggers a REAL process crash in demo-store, then runs AI diagnosis & K8s recovery
 	mux.HandleFunc("/api/chaos", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "POST only", http.StatusMethodNotAllowed)
@@ -94,13 +110,18 @@ func main() {
 		pods, _ := k8sClient.ListPods(ctx, "default")
 		var target string
 		for _, p := range pods {
-			if strings.HasPrefix(p.Name, "demo-worker") && p.Phase == "Running" {
+			if strings.HasPrefix(p.Name, "demo-store") && p.Phase == "Running" {
 				target = p.Name
 				break
 			}
 		}
 
-		telemetry := fmt.Sprintf("Pod %s reported HTTP 503 spike (42%% error rate) & 94%% container memory pressure", target)
+		// 1. Actually crash the live NovaStore container via HTTP /crash
+		client := &http.Client{Timeout: 2 * time.Second}
+		_, _ = client.Post("http://demo-store-svc/crash", "text/plain", nil)
+
+		// 2. Run AI Agent diagnosis & recycle crashed pod so fresh container spawns immediately
+		telemetry := fmt.Sprintf("Container %s exited with code 1 (process panic) while serving live checkout traffic", target)
 		diag := ai.AnalyzeIncident(ctx, telemetry)
 
 		healed := false
@@ -121,8 +142,8 @@ func main() {
 
 		incidentsMu.Lock()
 		incidents = append([]Incident{inc}, incidents...)
-		if len(incidents) > 10 {
-			incidents = incidents[:10]
+		if len(incidents) > 8 {
+			incidents = incidents[:8]
 		}
 		incidentsMu.Unlock()
 
