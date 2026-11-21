@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -43,6 +45,18 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
+
+	storeURL, _ := url.Parse("http://demo-store-svc/")
+	storeProxy := httputil.NewSingleHostReverseProxy(storeURL)
+	originalDirector := storeProxy.Director
+	storeProxy.Director = func(r *http.Request) {
+		originalDirector(r)
+		r.URL.Path = strings.TrimPrefix(r.URL.Path, "/store")
+		if r.URL.Path == "" {
+			r.URL.Path = "/"
+		}
+	}
+	mux.Handle("/store/", storeProxy)
 
 	// Live proxy to the real NovaStore sample app so recruiters see real container load-balancing & outages
 	mux.HandleFunc("/api/store-preview", func(w http.ResponseWriter, r *http.Request) {
@@ -169,6 +183,31 @@ func main() {
 			incidentsMu.Unlock()
 			if err := k8sClient.DeletePod(ctx, "default", target); err == nil {
 				healed = true
+			}
+		}
+
+		if healed {
+			replacementReady := false
+			for i := 0; i < 20; i++ {
+				time.Sleep(250 * time.Millisecond)
+				pods, listErr := k8sClient.ListPods(ctx, "default")
+				if listErr != nil {
+					continue
+				}
+				runningNewPod := false
+				for _, pod := range pods {
+					if strings.HasPrefix(pod.Name, "demo-store") && pod.Name != target && pod.Phase == "Running" {
+						runningNewPod = true
+						break
+					}
+				}
+				if runningNewPod {
+					replacementReady = true
+					break
+				}
+			}
+			if !replacementReady {
+				healed = false
 			}
 		}
 

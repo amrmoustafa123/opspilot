@@ -24,7 +24,7 @@
     <a class="navitem active" href="#"><b>▦</b> Overview</a>
     <a class="navitem" href="#workloads"><b>◇</b> Workloads</a>
     <a class="navitem" href="#incidents"><b>↯</b> Incidents</a>
-    <a class="navitem" href="https://novostore.162.248.100.143.nip.io/" target="_blank"><b>↗</b> NovaStore</a>
+    <a class="navitem" href="/store/" target="_blank"><b>↗</b> NovaStore</a>
     <div class="sidefoot"><div><span>Cluster</span><span>novo / k3s</span></div><div><span>Namespace</span><span>default</span></div></div>
   </aside>
   <main>
@@ -32,7 +32,7 @@
       <div class="title">Operations Overview</div>
       <div class="toplinks">
         <div class="live"><i></i><span id="stream-state">Telemetry connecting</span></div>
-        <a href="https://novostore.162.248.100.143.nip.io/" target="_blank">Open NovaStore ↗</a>
+        <a href="/store/" target="_blank">Open NovaStore ↗</a>
         <button class="outage" id="chaos-btn" onclick="simulateOutage()">Simulate outage</button>
       </div>
     </header>
@@ -54,8 +54,8 @@
           </div>
           <div class="panel shopcard">
             <div class="shopbar"><strong>NovaStore / Production storefront</strong><span class="shopstate" id="shop-state">Checking service</span></div>
-            <div class="shopframe"><iframe id="shop-preview" title="NovaStore storefront preview" src="https://novostore.162.248.100.143.nip.io/"></iframe></div>
-            <div class="shopactions"><a href="https://novostore.162.248.100.143.nip.io/" target="_blank">Open full storefront in new tab ↗</a></div>
+            <div class="shopframe"><iframe id="shop-preview" title="NovaStore storefront preview" src="/store/"></iframe></div>
+            <div class="shopactions"><a href="/store/" target="_blank">Open full storefront in new tab ↗</a></div>
           </div>
         </div>
         <div class="panel" id="incidents">
@@ -79,7 +79,8 @@ function renderPods(pods){
   const el=document.getElementById('pod-table');
   el.innerHTML=list.length?list.map(p=>{
     const cls=p.phase==='Running'?'running':p.phase==='Pending'?'pending':'failed';
-    return `<tr><td class="mono">${esc(p.name)}</td><td><span class="badge ${cls}"><i></i>${esc(p.phase)}</span></td><td>${esc(p.restarts)}</td><td>${esc(podType(p.name))}</td></tr>`;
+    const friendly=p.display_name||p.name;
+    return `<tr><td><strong>${esc(friendly)}</strong><div class="mono" style="color:#667480;font-size:10px;margin-top:2px">${esc(p.name)}</div></td><td><span class="badge ${cls}"><i></i>${esc(p.phase)}</span></td><td>${esc(p.restarts)}</td><td>${esc(podType(p.name))}</td></tr>`;
   }).join(''):'<tr><td colspan="4" style="color:#667480">No workloads observed</td></tr>';
 }
 function renderIncidents(items){
@@ -99,14 +100,32 @@ function renderIncidents(items){
   }).join('');
 }
 async function checkStore(){
-  try{const r=await fetch('https://novostore.162.248.100.143.nip.io/api/status',{cache:'no-store'});const d=await r.json();document.getElementById('shop-state').textContent=r.ok?'Healthy · '+d.hostname:'Unavailable'}catch(e){document.getElementById('shop-state').textContent='Unavailable'}
+  try{const r=await fetch('/store/api/status',{cache:'no-store'});const d=await r.json();document.getElementById('shop-state').textContent=r.ok?'Healthy · '+d.human_name:'Unavailable'}catch(e){document.getElementById('shop-state').textContent='Unavailable'}
 }
 async function simulateOutage(){
   const b=document.getElementById('chaos-btn');b.disabled=true;b.textContent='Injecting outage…';
   try{
     await fetch('/api/chaos',{method:'POST'});
-    setTimeout(()=>document.getElementById('shop-preview').src='https://novostore.162.248.100.143.nip.io/?t='+Date.now(),800);
-  }finally{setTimeout(()=>{b.disabled=false;b.textContent='Simulate outage';checkStore()},1600)}
+  }finally{
+    b.disabled=false;b.textContent='Simulate outage';
+    reloadStoreWhenHealthy();
+  }
+}
+async function reloadStoreWhenHealthy(){
+  const frame=document.getElementById('shop-preview');
+  for(let i=0;i<40;i++){
+    try{
+      const r=await fetch('/store/api/status',{cache:'no-store'});
+      if(r.ok){
+        await r.json();
+        frame.src='/store/?t='+Date.now();
+        checkStore();
+        return;
+      }
+    }catch(_){}
+    await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  checkStore();
 }
 function connectSSE(){
   const es=new EventSource('/api/events');

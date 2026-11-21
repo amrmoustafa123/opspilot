@@ -3,6 +3,7 @@ package k8s
 import (
 	"context"
 	"fmt"
+	"hash/fnv"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -10,9 +11,10 @@ import (
 )
 
 type PodStatus struct {
-	Name     string `json:"name"`
-	Phase    string `json:"phase"`
-	Restarts int32  `json:"restarts"`
+	Name        string `json:"name"`
+	DisplayName string `json:"display_name"`
+	Phase       string `json:"phase"`
+	Restarts    int32  `json:"restarts"`
 }
 
 type Client struct {
@@ -43,9 +45,10 @@ func (c *Client) ListPods(ctx context.Context, namespace string) ([]PodStatus, e
 			restarts += cs.RestartCount
 		}
 		out = append(out, PodStatus{
-			Name:     p.Name,
-			Phase:    string(p.Status.Phase),
-			Restarts: restarts,
+			Name:        p.Name,
+			DisplayName: humanPodName(p.Name),
+			Phase:       string(p.Status.Phase),
+			Restarts:    restarts,
 		})
 	}
 	return out, nil
@@ -53,4 +56,13 @@ func (c *Client) ListPods(ctx context.Context, namespace string) ([]PodStatus, e
 
 func (c *Client) DeletePod(ctx context.Context, namespace, name string) error {
 	return c.cs.CoreV1().Pods(namespace).Delete(ctx, name, metav1.DeleteOptions{})
+}
+
+func humanPodName(hostname string) string {
+	adjectives := []string{"Amber", "Autumn", "Cedar", "Copper", "Golden", "Mossy", "North", "River", "Silver", "Willow"}
+	nouns := []string{"Badger", "Falcon", "Fox", "Harbor", "Heron", "Lantern", "Oak", "Pine", "Robin", "Trail"}
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(hostname))
+	n := h.Sum32()
+	return adjectives[n%uint32(len(adjectives))] + " " + nouns[(n>>8)%uint32(len(nouns))]
 }
