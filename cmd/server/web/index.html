@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OpsPilot — Production Operations</title>
+  <title>OpsPilot — Reliability Console</title>
   <link rel="icon" type="image/svg+xml" href="/opspilot-logo.svg">
   <style>
     :root{--canvas:#f4f6f8;--surface:#fff;--border:#dde3e8;--ink:#17212b;--muted:#667480;--nav:#101820;--nav2:#1a2530;--blue:#1769aa;--green:#16825d;--amber:#9a6700;--red:#b42318}
@@ -37,17 +37,30 @@
     .possible-outages{margin-top:7px;color:#94a3b3;font-size:11px}.possible-outages summary{cursor:pointer;color:#93c5fd}.possible-outages ul{margin:6px 0 0;padding:7px 8px 7px 24px;border:1px solid #263240;border-radius:6px;background:#101720}.possible-outages li{margin:3px 0}.possible-outages strong{display:inline;color:#dbe7f4;font-size:11px}
     .try-demo-controls .ai-outage{border-color:#60a5fa;background:#172538;color:#dbeafe;box-shadow:none}.try-demo-controls .ai-outage:hover{border-color:#93c5fd;background:#1e3a5f}
     .ai-thinking-stream{position:relative;color:#cbd5e1}.ai-thinking-stream.streaming:after{content:"";display:inline-block;width:6px;height:14px;margin-left:3px;vertical-align:-2px;background:#60a5fa;animation:thinking-cursor .75s steps(1,end) infinite}@keyframes thinking-cursor{50%{opacity:0}}
-    .chaos-toggle{display:flex;align-items:center;gap:7px;color:#cbd5e1;font-size:11px;white-space:nowrap}.chaos-toggle input{accent-color:#fb7185}
+    .chaos-toggle{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 9px;border:1px solid #263240;border-radius:8px;background:#111821;color:#aebbc8;font-size:11px;font-weight:800;white-space:nowrap;cursor:pointer;transition:border-color .18s ease,background .18s ease,color .18s ease}
+    .chaos-toggle input{position:absolute;opacity:0;width:1px;height:1px}
+    .chaos-switch{width:30px;height:16px;border-radius:999px;background:#344252;padding:2px;box-shadow:inset 0 0 0 1px rgba(148,163,184,.12);transition:background .18s ease,box-shadow .18s ease}
+    .chaos-switch span{display:block;width:12px;height:12px;border-radius:50%;background:#cbd5e1;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .18s ease,background .18s ease}
+    .chaos-toggle:has(input:checked){border-color:rgba(251,113,133,.55);background:#23171d;color:#fecdd3}
+    .chaos-toggle:has(input:checked) .chaos-switch{background:#e11d48;box-shadow:0 0 0 3px rgba(251,113,133,.10)}
+    .chaos-toggle:has(input:checked) .chaos-switch span{transform:translateX(14px);background:#fff1f2}
     .service-map{margin:10px 14px 14px;padding:12px;border:1px solid #263240;border-radius:8px;background:#0d141c}    .service-map-title{display:flex;justify-content:space-between;margin-bottom:10px;color:#8291a1;font-size:10px;text-transform:uppercase;letter-spacing:.08em}.service-tree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.service-group{min-width:0}.service-node{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:38px;margin-bottom:6px;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#151e29;color:#cbd5e1;font-size:11px}.service-node:last-child{margin-bottom:0}.service-node span:last-child{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.12);flex:0 0 auto}.service-node.bad{border-color:#9f4456;background:#21151a}.service-node.bad span:last-child{background:#fb7185;box-shadow:0 0 0 3px rgba(251,113,133,.12)}
     .incident-progress{margin:8px 0;padding:7px 9px;border-radius:6px;background:#101720;color:#a9bac7;font-size:11px}.incident p{margin:4px 0}
     .incident{padding:8px 10px;margin-bottom:6px}.incmeta{align-items:center;margin-bottom:5px}.incmeta strong{display:flex;align-items:center;gap:7px}.incident-number{display:inline-grid;place-items:center;width:24px;height:24px;border:1px solid #60a5fa;border-radius:50%;background:#172538;color:#93c5fd;font-size:10px;font-weight:800;flex:0 0 auto}.incident > p{margin:3px 0!important}
-    .incident-severity,.incident-kind{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:800}.incident-severity{border:1px solid #60a5fa;background:#172538;color:#93c5fd}.incident-severity.severity-minor{border-color:#34d399;color:#86efac}.incident-severity.severity-moderate{border-color:#fbbf24;color:#fde68a}.incident-severity.severity-major{border-color:#fb923c;color:#fdba74}.incident-severity.severity-critical{border-color:#fb7185;color:#fecdd3}.incident-severity.severity-catastrophic{border-color:#ef4444;background:#351923;color:#fca5a5}.incident-kind{border:1px solid #35536b;background:#101720;color:#cbd5e1}.incident-state{color:#86efac;font-size:10px;font-weight:800}
+    .incident-severity,.incident-kind{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:600}.incident-severity{border:1px solid #60a5fa;background:#172538;color:#93c5fd}.incident-severity.severity-minor{border-color:#34d399;color:#86efac}.incident-severity.severity-moderate{border-color:#fbbf24;color:#fde68a}.incident-severity.severity-major{border-color:#fb923c;color:#fdba74}.incident-severity.severity-critical{border-color:#fb7185;color:#fecdd3}.incident-severity.severity-catastrophic{border-color:#ef4444;background:#351923;color:#fca5a5}.incident-kind{border:1px solid #35536b;background:#101720;color:#b8c6d4;font-weight:500}.incident-state{color:#86efac;font-size:10px;font-weight:700}.incident-state.blocked{color:#fbbf24}.incident-meta-right{display:flex;align-items:center;gap:7px;margin-left:auto}.incident-meta-right .incident-state{white-space:nowrap}.incident-meta-right time{color:#8291a1;white-space:nowrap}
     .incident-progress{margin:5px 0;padding:5px 7px;font-size:10px}
     .incident-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:5px}.incident-summary p{padding:6px 8px;line-height:1.35;font-size:11px}.incident-summary strong{display:block;margin-bottom:2px}.incident-summary .summary-happened{border-left:3px solid #60a5fa}.incident-summary .summary-broke{border-left:3px solid #fb7185}.incident-summary .summary-fixed{border-left:3px solid #34d399}.incident-summary .summary-happened strong{color:#93c5fd}.incident-summary .summary-broke strong{color:#fecdd3}.incident-summary .summary-fixed strong{color:#86efac}
     .incident-evidence{display:grid;gap:4px;margin-top:5px}.incident-evidence details{border-color:#263240}.incident-evidence summary{padding:6px 8px;font-size:10px}.incident-evidence pre{padding:7px;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}.json-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.json-key{color:#93c5fd}.json-string{color:#86efac}.json-number{color:#fbbf24}.json-boolean{color:#c4b5fd}.json-null{color:#fb7185}
     .ai-timeline{counter-reset:timeline;position:relative;margin:0;padding:8px 8px 8px 34px;list-style:none;font-size:10px}.ai-timeline:before{content:"";position:absolute;left:16px;top:17px;bottom:17px;width:2px;border-radius:2px;background:#35536b}.ai-timeline li{counter-increment:timeline;position:relative;margin:5px 0;line-height:18px}.ai-timeline li:before{content:counter(timeline);position:absolute;left:-26px;top:0;display:inline-grid;place-items:center;width:18px;height:18px;border:2px solid #93c5fd;border-radius:50%;background:#172538;color:#dbeafe;font-size:9px;font-weight:800;box-shadow:0 0 0 3px #101720}
     .ai-summary.simple{grid-template-columns:.8fr 1.35fr 1.35fr}
     .ai-summary{display:none}
+    @media (max-width:1100px){
+      .try-demo{align-items:flex-start;flex-direction:column}
+      .try-demo-copy{width:100%}
+      .try-demo-controls{width:100%;display:grid;grid-template-columns:minmax(180px,1fr) auto auto auto;align-items:center}
+      .try-demo-controls select{width:100%;min-width:0}
+      .try-demo-controls .outage{white-space:normal;text-align:center;line-height:1.15}
+    }
     @media (min-width:761px){
       .content{padding-top:12px}
       .try-demo{margin-bottom:8px;padding:10px 14px}
@@ -146,7 +159,13 @@
       .severity-select{flex:1;min-width:0}
       .severity-bar select{width:100%;min-width:0}
       .severity-bar>span{width:100%;margin:0;font-size:11px}
-      .try-demo{align-items:flex-start;flex-direction:column}.try-demo-controls{width:100%;align-items:stretch}.try-demo-controls select{flex:1;min-width:0}.try-demo-controls .outage{white-space:nowrap}
+      .try-demo{align-items:flex-start;flex-direction:column}
+      .try-demo-copy{width:100%}
+      .possible-outages ul{max-height:220px;overflow:auto}
+      .try-demo-controls{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+      .try-demo-controls select{grid-column:1/-1;width:100%;min-width:0}
+      .chaos-toggle{grid-column:1/-1;height:32px}
+      .try-demo-controls .outage{width:100%;height:42px;min-width:0;white-space:normal;text-align:center;line-height:1.15;padding:5px 8px}
       .service-map{margin:10px}.service-tree{grid-template-columns:repeat(2,minmax(0,1fr))}
       .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
       .metric{padding:12px;min-width:0}
@@ -190,6 +209,15 @@
       .topology-column.store-column{grid-template-columns:1fr}
       .topology-node.store-copy{height:126px;min-height:126px}
       .table th:nth-child(3),.table td:nth-child(3){display:none}
+      .toplinks{gap:8px}
+      .github-link span{display:none}
+      .github-link{width:36px!important;padding:0!important}
+      .try-demo{padding:12px}
+      .try-demo-copy span{line-height:1.45}
+      .incident-severity,.incident-kind{height:auto;min-height:22px;white-space:normal}
+      .incmeta{align-items:flex-start}
+      .incmeta>strong{flex-wrap:wrap}
+      .incmeta>span{margin-left:auto}
     }
   </style>
 </head>
@@ -200,7 +228,7 @@
     <header class="topbar">
       <div class="brand-title">
         <img src="/opspilot-logo.svg" alt="OpsPilot logo">
-        <div class="title">Operations Overview</div>
+        <div class="title">Reliability Console</div>
       </div>
       <div class="toplinks">
         <div class="build-info" title="Running build information">
@@ -210,7 +238,7 @@
         </div>
         <div class="live"><i></i><span id="stream-state">Telemetry connecting</span></div>
         <a class="github-link" href="https://github.com/oceansync/opspilot" target="_blank" rel="noopener noreferrer" aria-label="View OpsPilot source on GitHub" title="View source on GitHub">
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 .75a11.25 11.25 0 0 0-3.56 21.92c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.64-1.25-1.64-1.03-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1.01 1.73 2.65 1.23 3.3.94.1-.73.39-1.23.72-1.51-2.5-.28-5.13-1.25-5.13-5.56 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15A10.8 10.8 0 0 1 12 6.14c.96 0 1.91.13 2.81.38 2.15-1.45 3.1-1.15 3.1-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.32-2.64 5.27-5.15 5.55.4.35.77 1.04.77 2.1v3.11c0 .3.2.65.78.54A11.25 11.25 0 0 0 12 .75Z"/></svg><span>GitHub</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 .75a11.25 11.25 0 0 0-3.56 21.92c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.64-1.25-1.64-1.03-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1.01 1.73 2.65 1.23 3.3.94.1-.73.39-1.23.72-1.51-2.5-.28-5.13-1.25-5.13-5.56 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15A10.8 10.8 0 0 1 12 6.14c.96 0 1.91.13 2.81.38 2.15-1.45 3.1-1.15 3.1-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.32-2.64 5.27-5.15 5.55.4.35.77 1.04.77 2.1v3.11c0 .3.2.65.78.54A11.25 11.25 0 0 0 12 .75Z"/></svg><span>GitHub ↗</span>
         </a>
         <a href="/store/" target="_blank">Open NovaStore ↗</a>
       </div>
@@ -240,7 +268,11 @@
             <option value="critical">Large — storefront mostly down</option>
             <option value="catastrophic">Large — all copies fail</option>
           </select>
-          <label class="chaos-toggle"><input id="auto-chaos" type="checkbox"> AI chaos</label>
+          <label class="chaos-toggle" for="auto-chaos">
+            <input id="auto-chaos" type="checkbox">
+            <span class="chaos-switch" aria-hidden="true"><span></span></span>
+            <span class="chaos-label">AI chaos</span>
+          </label>
           <button class="outage" id="chaos-btn" onclick="simulateOutage()">Trigger outage</button>
           <button class="outage ai-outage" id="ai-chaos-btn" type="button" onclick="simulateAIOutage()">Random AI-induced outage</button>
         </div>
@@ -602,7 +634,7 @@ function renderIncidents(items,stats){
     const severityClass=String(severity||'outage').toLowerCase().replace(/[^a-z0-9]+/g,'-');
     const incidentKey=`${i.timestamp||''}|${target}|${i.scenario||''}`;
     return `<article class="incident ${recovered?'healed':'open'}" data-incident-key="${esc(incidentKey)}">
-      <div class="incmeta"><strong><span class="incident-number">${String(index+1).padStart(2,'0')}</span><span class="incident-severity severity-${esc(severityClass)}">${esc(severity||'Outage')}</span><span class="incident-kind">${esc(scenarioName)}</span><span class="incident-state">${esc(recovered?'Recovered':state)}</span></strong><span>${esc(i.timestamp)}</span></div>
+      <div class="incmeta"><strong><span class="incident-number">${String(inc.length-index).padStart(2,'0')}</span><span class="incident-severity severity-${esc(severityClass)}">${esc(severity||'Outage')}</span><span class="incident-kind">${esc(scenarioName)}</span></strong><span class="incident-meta-right"><span class="incident-state ${recovered?'':'blocked'}">${esc(recovered?'Recovered':state)}</span><time>${esc(i.timestamp)}</time></span></div>
       <p><strong>${esc(target)}</strong> · ${esc(i.scenario||'NovaStore outage')}</p>
       <div class="incident-progress">${esc(progress)}</div>
       ${providerLabel?`<p><strong>Analysis</strong> ${esc(providerLabel)}</p>`:''}
