@@ -47,6 +47,7 @@ var (
 	incidents         []Incident
 	totalIncidents    int
 	resolvedIncidents int
+	chaosMu           sync.Mutex
 )
 
 var outageScenarios = []struct {
@@ -207,6 +208,15 @@ func main() {
 			http.Error(w, "POST only", http.StatusMethodNotAllowed)
 			return
 		}
+		if !chaosMu.TryLock() {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"error": "An outage injection is already in progress",
+			})
+			return
+		}
+		defer chaosMu.Unlock()
 		start := time.Now()
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 		defer cancel()
