@@ -30,6 +30,9 @@
     .shopcard{border-color:var(--border);background:#111821}.shopbar{background:#151e29;border-bottom-color:var(--border)}.shopbar strong{color:#dce6f1}.shopstate{color:#86efac}.shopstate.unavailable{color:#fb7185}.shopframe{background:#090e14}.shopactions{border-top-color:var(--border)}.shopactions a{color:#93c5fd}
     .incidents{background:#111821}.incident{border-color:#263240;background:#151e29}.incident.healed{border-left-color:#34d399}.incident.open{border-left-color:#fbbf24}.incmeta strong{color:#dbe7f4}.incmeta span{color:#8291a1}.incident p{color:#9aa8b7}.triage{background:#101720;border-color:#263240}.triage div{color:#9aa8b7}.empty{color:#7f8f9f}
     .ai-summary{display:grid;grid-template-columns:.8fr 1.35fr 1.35fr;gap:6px;margin:8px 0}.ai-summary div{min-width:0;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#101720}.ai-summary small{display:block;margin-bottom:3px;color:#8291a1;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}.ai-summary span{display:block;color:#cbd5e1;font-size:11px;line-height:1.35}.ai-provider{color:#93c5fd!important;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    .try-demo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin-bottom:12px}.try-demo-copy{min-width:230px}.try-demo-copy strong{display:block;color:#edf4fb;font-size:14px}.try-demo-copy span{display:block;margin-top:3px;color:#94a3b3;font-size:12px}.try-demo-controls{display:flex;align-items:center;gap:8px}.try-demo-controls select{height:36px;min-width:220px}.try-demo-controls .outage{height:36px}
+    .incident-progress{margin:8px 0;padding:7px 9px;border-radius:6px;background:#101720;color:#a9bac7;font-size:11px}.incident p{margin:4px 0}
+    .ai-summary.simple{grid-template-columns:.8fr 1.35fr 1.35fr}
     ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#0b1016}::-webkit-scrollbar-thumb{background:#293746;border-radius:8px;border:2px solid #0b1016}::-webkit-scrollbar-thumb:hover{background:#354658}
     .topology-node{transition:border-color .35s ease,background .35s ease,box-shadow .35s ease,transform .35s ease,opacity .35s ease}
     .topology-node .node-status{transition:background .35s ease,box-shadow .35s ease,transform .35s ease}
@@ -83,6 +86,7 @@
     .topology-node.store-copy .node-copy strong{font-size:12px}
     .topology-node.store-copy .node-status{position:absolute;top:12px;right:12px;margin:0}
     .topology-node.control:after,.topology-node.customer:after,.topology-node.store-copy:after{content:"";position:absolute;bottom:9px;left:50%;width:34px;height:3px;border-radius:3px;background:repeating-linear-gradient(90deg,#66839a 0 4px,transparent 4px 7px);transform:translateX(-50%)}
+    .node-icon svg{width:24px;height:24px;display:block}.topology-node.control .node-icon svg,.topology-node.customer .node-icon svg{width:28px;height:28px}.topology-node.store-copy .node-icon svg{width:26px;height:26px}
     @media (max-width:760px){
       body{overflow-x:hidden}
       .topbar{height:auto;min-height:64px;padding:10px 12px;gap:8px;align-items:flex-start}
@@ -102,6 +106,7 @@
       .severity-select{flex:1;min-width:0}
       .severity-bar select{width:100%;min-width:0}
       .severity-bar>span{width:100%;margin:0;font-size:11px}
+      .try-demo{align-items:flex-start;flex-direction:column}.try-demo-controls{width:100%;align-items:stretch}.try-demo-controls select{flex:1;min-width:0}.try-demo-controls .outage{white-space:nowrap}
       .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
       .metric{padding:12px;min-width:0}
       .metric strong{font-size:21px}
@@ -129,6 +134,7 @@
       .incidents{padding:8px}
       .incident{padding:9px 10px}
       .ai-summary{grid-template-columns:1fr;gap:5px}
+      .ai-summary.simple{grid-template-columns:1fr}
       .incmeta{gap:8px}
       .toast-region{top:64px;right:10px;left:10px}
       .toast{min-width:0;max-width:none;width:100%}
@@ -159,30 +165,25 @@
         <div class="live"><i></i><span id="stream-state">Telemetry connecting</span></div>
         <a class="github-link" href="https://github.com/oceansync/opspilot" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
         <a href="/store/" target="_blank">Open NovaStore ↗</a>
-        <button class="outage" id="chaos-btn" onclick="simulateOutage()">Simulate outage</button>
       </div>
     </header>
     <div class="content">
-      <h2>How to use this demo 3 steps:</h2>
-      <section class="guide" aria-label="How to use this demo">
-        <div class="guide-step"><strong><b>1</b>Use the sample shop</strong><p>NovaStore runs two independent copies behind one load balancer, so one failed copy should not stop the shop. Access it via the <a href="/store/" target="_blank">NovaStore link</a> or the Open Novastore button in the nav bar.</p></div>
-        <div class="guide-step"><strong><b>2</b>Cause a real outage</strong><p>Click “Simulate outage.” This deliberately stops one NovaStore process, just like a production crash.</p></div>
-        <div class="guide-step"><strong><b>3</b>Watch it recover</strong><p>OpsPilot correlates pod state, logs, and events, presents a diagnosis, and applies only an allowlisted recovery through Kubernetes.</p></div>
-      </section>
-      <h2>Demo Controls:</h2>
-      <section class="severity-bar">
-        <label for="severity-select">Outage size</label>
-        <div class="severity-select">
-          <select id="severity-select">
-            <option value="random">Random: surprise recruiter drill</option>
-            <option value="minor">Minor: slower checkout</option>
-            <option value="moderate">Moderate: one shop copy fails</option>
-            <option value="major">Major: multiple replicas fail</option>
-            <option value="critical">Critical: storefront mostly unavailable</option>
-            <option value="catastrophic">Catastrophic: all shop copies fail</option>
-          </select>
+      <section class="try-demo panel" aria-label="Outage simulation">
+        <div class="try-demo-copy">
+          <strong>Try an outage</strong>
+          <span>Watch NovaStore fail, then see OpsPilot diagnose and recover it.</span>
         </div>
-        <span>Multiple outages can run concurrently.</span>
+        <div class="try-demo-controls">
+          <select id="severity-select" aria-label="Outage size">
+            <option value="random">Random outage</option>
+            <option value="minor">Small — one slowdown</option>
+            <option value="moderate">Small — one copy fails</option>
+            <option value="major">Medium — multiple copies fail</option>
+            <option value="critical">Large — storefront mostly down</option>
+            <option value="catastrophic">Large — all copies fail</option>
+          </select>
+          <button class="outage" id="chaos-btn" onclick="simulateOutage()">Simulate outage</button>
+        </div>
       </section>
       <h2>Demo Live Stats:</h2>
       <section class="metrics">
@@ -208,13 +209,13 @@
                 <circle class="architecture-endpoint" cx="780" cy="115" r="4"></circle>
               </svg>
               <div class="topology-column control-column">
-                <div class="topology-node control good" id="node-control"><span class="node-icon">OP</span><span class="node-copy"><strong>OpsPilot</strong><small>SRE control plane</small></span><span class="node-status"></span></div>
+                <div class="topology-node control good" id="node-control"><span class="node-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 4.7-2.8 8.1-7 10-4.2-1.9-7-5.3-7-10V6l7-3z"/><path d="M9.5 12l1.7 1.7 3.8-4"/></svg></span><span class="node-copy"><strong>OpsPilot</strong><small>SRE control plane</small></span><span class="node-status"></span></div>
               </div>
               <div class="topology-column middle store-column" id="store-topology">
                 <div class="route-label">Load-balanced service · loading pods</div>
               </div>
               <div class="topology-column client-column">
-                <div class="topology-node customer good" id="node-user"><span class="node-icon">WC</span><span class="node-copy"><strong>Customer</strong><small>Storefront user</small></span><span class="node-status"></span></div>
+                <div class="topology-node customer good" id="node-user"><span class="node-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.7-4 3-6 6.5-6s5.8 2 6.5 6"/></svg></span><span class="node-copy"><strong>Customer</strong><small>Storefront user</small></span><span class="node-status"></span></div>
               </div>
             </div>
             <table class="table">
@@ -238,6 +239,15 @@
 </div>
 <script>
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function topologyIcon(type){
+  if(type==='control'){
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l7 3v5c0 4.7-2.8 8.1-7 10-4.2-1.9-7-5.3-7-10V6l7-3z"/><path d="M9.5 12l1.7 1.7 3.8-4"/></svg>';
+  }
+  if(type==='customer'){
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.7-4 3-6 6.5-6s5.8 2 6.5 6"/></svg>';
+  }
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="4" width="17" height="5" rx="2"/><rect x="3.5" y="15" width="17" height="5" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h7M11 17.5h7"/></svg>';
+}
 function friendlyTarget(value){return value ? 'NovaStore shop copy' : 'NovaStore shop'}
 function podType(name){if(name.startsWith('demo-store'))return 'nova-store';if(name.startsWith('opspilot'))return 'control-plane';return 'system'}
 function setNodeHealth(id,healthy,copy,subtitle,serviceType){
@@ -254,7 +264,9 @@ function setNodeHealth(id,healthy,copy,subtitle,serviceType){
   const icon=node.querySelector('.node-icon');
   const name=node.querySelector('.node-copy strong');
   const status=node.querySelector('.node-copy small');
-  if(icon)icon.textContent=copy;
+  if(icon){
+    icon.innerHTML=topologyIcon(id==='node-control'?'control':id==='node-user'?'customer':'store');
+  }
   if(name)name.textContent=subtitle;
   if(status)status.textContent=(healthy?'Healthy':'Unavailable')+(serviceType?' · '+serviceType:'');
 }
@@ -349,7 +361,7 @@ function renderPods(pods){
       void node.offsetWidth;
       node.classList.add('status-changed');
     }
-    node.querySelector('.node-icon').textContent='NS';
+    node.querySelector('.node-icon').innerHTML=topologyIcon('store');
     node.querySelector('.node-copy strong').textContent=pod.display_name||'Store pod '+copy;
     node.querySelector('.node-copy small').textContent=state+' · NovaStore';
   });
@@ -364,39 +376,44 @@ function renderIncidents(items,stats){
   if(!inc.length)return;
   el.innerHTML=inc.map(i=>{
     const d=i.diagnosis||{};
-    const timeline=Array.isArray(i.timeline)?i.timeline:[];
-    const latestTimeline=timeline.slice(-2);
-    const steps=latestTimeline.length?`<div class="triage">${latestTimeline.map(s=>`<div>${esc(s)}</div>`).join('')}</div>`:'';
     const state=i.status|| (i.auto_healed?'RECOVERED':'REMEDIATION BLOCKED');
     const target=i.target_name||friendlyTarget(i.target_pod||'');
-    const severity=i.severity?` · ${esc(i.severity)} severity`:'';
-    const cause=String(d.root_cause||'Analyzing telemetry');
-    const shortCause=cause.length>82?cause.slice(0,79)+'…':cause;
-    const eventCount=Array.isArray(i.events)?i.events.length:0;
-    const evidence=i.pod_logs
-      ?`Pod logs + ${eventCount} event${eventCount===1?'':'s'}`
-      :'Reading pod logs…';
+    const severity=i.severity||'';
+    const cause=String(d.root_cause||'AI is analyzing telemetry');
+    const reasoning=String(d.reasoning||'Reading pod logs and Kubernetes events');
+    const provider=String(d.provider||'AI pending');
+    const shortCause=cause.length>120?cause.slice(0,117)+'…':cause;
+    const shortReasoning=reasoning.length>160?reasoning.slice(0,157)+'…':reasoning;
     const action=String(d.action||'pending');
     const fixPlan=action==='restart_pod'
-      ?'Recycle failed pod; verify replacement readiness'
+      ?'Replace the failed copy, then verify it is healthy'
       :action==='scale_up'
-        ?'Scale within the safe replica limit'
+        ?'Add a healthy copy, within the safe limit'
         :action==='none'
-          ?'Observe only; no remediation applied'
-          :'Prepare guarded fix plan';
-    const provider=String(d.provider||'AI pending');
+          ?'Keep observing; no automatic fix applied'
+          :'AI is preparing a safe fix';
     const runbook=Array.isArray(i.runbooks)&&i.runbooks.length
       ?String(i.runbooks[0].procedure)
       :fixPlan;
-    const planText=runbook.length>95?runbook.slice(0,92)+'…':runbook;
+    const planText=runbook.length>100?runbook.slice(0,97)+'…':runbook;
     const recovered=Boolean(i.auto_healed)||/^recovered$/i.test(state);
+    const investigating=/^triage in progress$/i.test(state);
+    const eventCount=Array.isArray(i.events)?i.events.length:0;
+    const evidence=i.pod_logs
+      ?`Read pod logs + ${eventCount} Kubernetes event${eventCount===1?'':'s'}`
+      :'Reading pod logs and Kubernetes events';
+    const progress=recovered
+      ?'Recovered — NovaStore is healthy'
+      :investigating
+        ?(d.action?'AI analysis complete — applying a safe fix':'AI is reading logs and finding the cause')
+        :'Remediation needs review';
     return `<article class="incident ${recovered?'healed':'open'}">
-      <div class="incmeta"><strong>${esc(i.id)} · ${esc(state.toUpperCase())}${severity}</strong><span>${esc(i.timestamp)}</span></div>
-      <p><strong>${esc(target)}</strong> · ${esc(i.scenario||'Outage drill')}</p>
-      ${steps}
-      <div class="ai-summary">
+      <div class="incmeta"><strong>${esc(severity||'Outage')} · ${esc(recovered?'Recovered':state)}</strong><span>${esc(i.timestamp)}</span></div>
+      <p><strong>${esc(target)}</strong> · ${esc(i.scenario||'NovaStore outage')}</p>
+      <div class="incident-progress">${esc(progress)}</div>
+      <div class="ai-summary simple">
         <div><small>AI evidence</small><span>${esc(evidence)}</span><span class="ai-provider">${esc(provider)}</span></div>
-        <div><small>Simple RCA</small><span>${esc(shortCause)}</span></div>
+        <div><small>AI analysis</small><span>${esc(shortReasoning)}</span></div>
         <div><small>Fix plan</small><span>${esc(planText)}</span></div>
       </div>
     </article>`;
