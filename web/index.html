@@ -150,7 +150,13 @@ function renderIncidents(items){
   }).join('');
 }
 async function checkStore(){
-  try{const r=await fetch('/store/api/status',{cache:'no-store'});const d=await r.json();document.getElementById('shop-state').textContent=r.ok?'Healthy · '+d.human_name:'Unavailable'}catch(e){document.getElementById('shop-state').textContent='Unavailable'}
+  try{
+    const r=await fetch('/store/api/status',{cache:'no-store'});
+    const d=await r.json();
+    document.getElementById('shop-state').textContent=r.ok?'Healthy':'Unavailable';
+  }catch(e){
+    document.getElementById('shop-state').textContent='Unavailable';
+  }
 }
 async function simulateOutage(){
   const b=document.getElementById('chaos-btn');
