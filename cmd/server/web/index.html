@@ -46,8 +46,8 @@
       .metric small{margin-bottom:4px}
       .layout{margin-top:8px}
       .layout>div:first-child{display:flex;flex-direction:column}
-      .layout .shopcard{order:-1;margin:0 0 8px;height:236px}
-      .shopframe{height:144px}
+      .layout .shopcard{order:-1;margin:0 0 8px;height:300px}
+      .shopframe{height:208px}
       .shopbar{height:40px}
       .shopactions{height:50px}
       .topology{padding-top:12px;padding-bottom:12px;min-height:210px}
@@ -55,6 +55,10 @@
       .topology-node.store-copy{height:150px;min-height:150px}
       .service-map{margin:8px 10px 10px;padding:8px}
       .service-map-title{margin-bottom:6px}
+      .service-tree{grid-template-columns:1fr;gap:4px}
+      .service-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+      .service-group:first-child{grid-template-columns:1fr}
+      .service-group:last-child{grid-template-columns:repeat(2,minmax(0,1fr))}
       .service-node{min-height:32px;margin-bottom:4px;padding:5px 7px}
     }
     ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#0b1016}::-webkit-scrollbar-thumb{background:#293746;border-radius:8px;border:2px solid #0b1016}::-webkit-scrollbar-thumb:hover{background:#354658}
@@ -338,9 +342,9 @@ function setCustomerHealth(healthy){
 function updateArchitectureLinks(){
   const topology=document.getElementById('topology');
   const svg=topology&&topology.querySelector('.architecture-links');
-  const control=document.querySelector('.topology-column.control-column');
+  const control=document.getElementById('node-control');
   const store=document.getElementById('store-topology');
-  const customer=document.querySelector('.topology-column.client-column');
+  const customer=document.getElementById('node-user');
   if(!topology||!svg||!control||!store||!customer)return;
 
   const box=topology.getBoundingClientRect();
@@ -553,8 +557,9 @@ async function loadBuildInfo(){
 
 function updateStorePreview(isHealthy){
   const frame=document.getElementById('shop-preview');
+  if(previewHealth===isHealthy)return;
   const target=isHealthy?'/store/':'/api/store-preview';
-  frame.src=target+'?t='+Date.now();
+  frame.src=target;
   previewHealth=isHealthy;
 }
 
