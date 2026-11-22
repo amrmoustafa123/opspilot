@@ -322,6 +322,9 @@ func withSecurityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy",
+			"attribution-reporting=(), browsing-topics=(), join-ad-interest-group=(), "+
+				"run-ad-auction=(), private-aggregation=(), interest-cohort=()")
 		next.ServeHTTP(w, r)
 	})
 }

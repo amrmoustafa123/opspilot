@@ -1,8 +1,11 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"opspilot/internal/ai"
@@ -123,6 +126,28 @@ func TestReconcileRecoveredIncidentsDoesNotRecoverGenerationFailure(t *testing.T
 	}
 	if resolvedIncidents != 0 {
 		t.Fatalf("resolvedIncidents = %d, want 0", resolvedIncidents)
+	}
+}
+
+func TestWithSecurityHeadersDeniesPrivacySandboxFeatures(t *testing.T) {
+	handler := withSecurityHeaders(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	policy := response.Header().Get("Permissions-Policy")
+	for _, feature := range []string{
+		"attribution-reporting",
+		"browsing-topics",
+		"join-ad-interest-group",
+		"run-ad-auction",
+		"private-aggregation",
+		"interest-cohort",
+	} {
+		if !strings.Contains(policy, feature+"=()") {
+			t.Errorf("Permissions-Policy missing denial for %s: %q", feature, policy)
+		}
 	}
 }
 

@@ -47,6 +47,7 @@
     .ai-agent-label{display:flex;align-items:center;gap:8px;margin:5px 0;padding:7px 9px;border:1px solid #5b4e8a;border-radius:8px;background:linear-gradient(100deg,#17152b,#101720);color:#ddd6fe;font-size:11px;font-weight:800}.ai-agent-label .gemini-badge{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;border:1px solid #8267d8;background:#24203c;box-shadow:0 0 12px rgba(167,139,250,.16)}.ai-agent-label svg{width:16px;height:16px;fill:none;stroke:#c4b5fd;stroke-width:1.7}.ai-agent-label small{display:block;color:#aeb8c7;font-size:9px;font-weight:700;margin-top:1px}
     .ai-thought-card{margin:7px 0;border:1px solid #35536b;border-radius:9px;background:linear-gradient(135deg,#111827,#15152a);overflow:hidden}.ai-thought-card summary{display:flex;align-items:center;gap:7px;padding:8px 10px;color:#ddd6fe;font-size:10px;font-weight:800}.ai-thought-card summary:before{content:"✦";display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#25213e;color:#c4b5fd}.ai-thought-card pre{margin:0;padding:9px 10px;border-top:1px solid #263240;color:#cbd5e1;background:rgba(13,20,28,.55)}
     .ai-agent{position:absolute;z-index:12;width:84px;height:84px;left:50%;top:50%;pointer-events:none;opacity:0;transform:translate(-50%,-50%) scale(.86);transition:left 1.1s cubic-bezier(.2,.8,.2,1),top 1.1s cubic-bezier(.2,.8,.2,1),opacity .25s ease,transform .25s ease}
+    .ai-agent:not(.active){display:none}
     .ai-agent.active{opacity:1;transform:translate(-50%,-50%) scale(1)}
     .ai-agent-bot{position:absolute;left:16px;top:18px;width:52px;height:52px;border:1px solid #8267d8;border-radius:18px;background:linear-gradient(145deg,#25213e,#111827);box-shadow:0 10px 28px rgba(96,165,250,.22),0 0 0 5px rgba(167,139,250,.08);animation:agent-hover 1.8s ease-in-out infinite}
     .ai-agent-bot:before{content:"";position:absolute;left:14px;right:14px;top:-8px;height:10px;border-top:2px solid #93c5fd;border-radius:50%}
@@ -380,7 +381,7 @@
           </div>
           <div class="panel shopcard">
             <div class="shopbar"><strong>What customers see — live NovaStore</strong><span class="shopstate" id="shop-state">Checking service</span></div>
-            <div class="shopframe"><iframe id="shop-preview" title="NovaStore storefront preview" src="/store/"></iframe></div>
+            <div class="shopframe"><iframe id="shop-preview" title="NovaStore storefront preview" src="/store/" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
             <div class="shopactions"><a href="/store/" target="_blank">Open full storefront in new tab ↗</a></div>
           </div>
         </div>
@@ -596,8 +597,12 @@ function renderPods(pods){
   const restarts=list.reduce((n,p)=>n+(Number(p.restarts)||0),0);
   const storePods=list.filter(p=>p.name && p.name.startsWith('demo-store'));
   const runningStorePods=storePods.filter(p=>p.ready).length;
-  document.getElementById('metric-pods').textContent=runningStorePods+' / '+storePods.length;
-  document.getElementById('metric-pods-detail').textContent=storePods.length>0 && runningStorePods===storePods.length?'healthy':'degraded';
+  storePodCount=storePods.length;
+  storeReadyCount=runningStorePods;
+  const appHealthy=storeEndpointHealthy!==false;
+  document.getElementById('metric-pods').textContent=(appHealthy?runningStorePods:0)+' / '+storePods.length;
+  document.getElementById('metric-pods-detail').textContent=
+    storePods.length>0&&appHealthy&&runningStorePods===storePods.length?'healthy':'degraded';
   document.getElementById('metric-restarts').textContent=restarts;
   const el=document.getElementById('pod-table');
   el.innerHTML=storePods.length?storePods.map(p=>{
@@ -815,9 +820,14 @@ let previewHealth=null;
 let activeOutages=0;
 let buildUptimeSeconds=0;
 let storeEndpointHealthy=null;
+let storePodCount=0;
+let storeReadyCount=0;
 
 function setStoreEndpointState(isHealthy){
   storeEndpointHealthy=isHealthy;
+  document.getElementById('metric-pods').textContent=(isHealthy?storeReadyCount:0)+' / '+storePodCount;
+  document.getElementById('metric-pods-detail').textContent=
+    storePodCount>0&&isHealthy&&storeReadyCount===storePodCount?'healthy':'degraded';
   document.querySelectorAll('#store-topology .store-copy').forEach(node=>{
     node.classList.toggle('good',isHealthy);
     node.classList.toggle('bad',!isHealthy);
@@ -867,34 +877,33 @@ async function loadBuildInfo(){
 function updateStorePreview(isHealthy){
   const frame=document.getElementById('shop-preview');
   if(previewHealth===isHealthy)return;
-  const target=isHealthy?'/store/':'/api/store-preview';
+  const cacheBust=Date.now();
+  const target=isHealthy?'/store/?live='+cacheBust:'/api/store-preview?live='+cacheBust;
+  frame.dataset.loading='true';
   frame.src=target;
   previewHealth=isHealthy;
+  clearTimeout(frame._healthTimeout);
+  frame._healthTimeout=setTimeout(()=>{
+    if(frame.dataset.loading==='true'){
+      frame.dataset.loading='false';
+      frame.src='/api/store-preview?fallback='+Date.now();
+    }
+  },5000);
 }
 
 async function checkStore(){
   try{
-    const [healthResponse, productsResponse]=await Promise.all([
-      fetch('/store/api/status',{cache:'no-store'}),
-      fetch('/store/api/products',{cache:'no-store'})
-    ]);
-    const [health,products]=await Promise.all([
-      healthResponse.json().catch(()=>null),
-      productsResponse.json().catch(()=>null)
-    ]);
-    const isHealthy=healthResponse.ok &&
-      productsResponse.ok &&
-      health?.status==='healthy' &&
-      health.database==='connected' &&
-      products?.status==='healthy' &&
-      Array.isArray(products.products);
+    const healthResponse=await fetch('/api/store-health',{cache:'no-store'});
+    if(!healthResponse.ok)throw new Error('store health endpoint unavailable');
+    const health=await healthResponse.json().catch(()=>null);
+    const isHealthy=health?.healthy===true &&
+      health?.status_ok===true &&
+      health?.products_ok===true;
     setStoreEndpointState(isHealthy);
-    const reverseProxyHealthy=healthResponse.ok&&productsResponse.ok;
+    const reverseProxyHealthy=healthResponse.ok&&isHealthy;
     const reverseProxyNode=document.querySelector('[data-component="reverse-proxy"]');
     if(reverseProxyNode)reverseProxyNode.classList.toggle('bad',!reverseProxyHealthy);
-    const backendHealthy=healthResponse.ok&&productsResponse.ok&&
-      health?.status==='healthy'&&health.database==='connected'&&
-      products?.status==='healthy';
+    const backendHealthy=healthResponse.ok&&isHealthy;
     const backendNode=document.querySelector('[data-component="backend"]');
     if(backendNode)backendNode.classList.toggle('bad',!backendHealthy);
     updateStorePreview(isHealthy);
@@ -923,6 +932,15 @@ async function refreshAfterOutage(){
       })
       .catch(()=>{})
   ]);
+}
+
+async function refreshIncidentsFallback(){
+  try{
+    const response=await fetch('/api/incidents',{cache:'no-store'});
+    if(!response.ok)return;
+    const data=await response.json();
+    renderIncidents(data.incidents,data.stats);
+  }catch(_){}
 }
 
 function showToast(message,type='busy'){
@@ -1025,7 +1043,35 @@ function applyDemoSpeed(){
 demoSpeedControl?.addEventListener('input',applyDemoSpeed);
 applyDemoSpeed();
 
-connectSSE();loadBuildInfo();checkStore();pollPodSnapshot();setInterval(checkStore,1000);setInterval(pollPodSnapshot,1500);
+const shopPreview=document.getElementById('shop-preview');
+shopPreview?.addEventListener('load',()=>{
+  shopPreview.dataset.loading='false';
+  clearTimeout(shopPreview._healthTimeout);
+  try{
+    const text=shopPreview.contentDocument?.body?.textContent||'';
+    if(/504 gateway timeout|502 bad gateway|service unavailable/i.test(text)){
+      setStoreEndpointState(false);
+      setCustomerHealth(false);
+      setStoreStatus(false);
+    }
+  }catch(_){}
+});
+
+connectSSE();loadBuildInfo();checkStore();pollPodSnapshot();setInterval(checkStore,1000);setInterval(pollPodSnapshot,1500);setInterval(refreshIncidentsFallback,1500);
+
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden){
+    checkStore();
+    pollPodSnapshot();
+    refreshIncidentsFallback();
+  }
+});
+
+window.addEventListener('focus',()=>{
+  checkStore();
+  pollPodSnapshot();
+  refreshIncidentsFallback();
+});
 setInterval(()=>{
   buildUptimeSeconds++;
   document.getElementById('build-uptime').textContent=formatUptime(buildUptimeSeconds);

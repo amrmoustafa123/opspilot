@@ -373,6 +373,17 @@ func saveIncidentHistory(path string) error {
 	return os.Rename(temp, path)
 }
 
+func withSecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy",
+			"attribution-reporting=(), browsing-topics=(), join-ad-interest-group=(), "+
+				"run-ad-auction=(), private-aggregation=(), interest-cohort=()")
+		next.ServeHTTP(w, r)
+	})
+}
+
 func main() {
 	loadIncidentHistory("./data/incidents.json")
 	k8sClient, err := k8s.NewInCluster()
@@ -508,6 +519,33 @@ func main() {
 		defer resp.Body.Close()
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = io.Copy(w, resp.Body)
+	})
+
+	mux.HandleFunc("/api/store-health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		client := &http.Client{Timeout: 1500 * time.Millisecond}
+
+		statusResp, statusErr := client.Get("http://demo-store-svc/api/status")
+		productsResp, productsErr := client.Get("http://demo-store-svc/api/products")
+		statusHealthy := statusErr == nil
+		productsHealthy := productsErr == nil
+		if statusResp != nil {
+			defer statusResp.Body.Close()
+			statusHealthy = statusResp.StatusCode >= 200 && statusResp.StatusCode < 300
+		}
+		if productsResp != nil {
+			defer productsResp.Body.Close()
+			productsHealthy = productsResp.StatusCode >= 200 && productsResp.StatusCode < 300
+		}
+		healthy := statusHealthy && productsHealthy
+
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"healthy":     healthy,
+			"status_ok":   statusHealthy,
+			"products_ok": productsHealthy,
+			"server_ts":   time.Now().Format("15:04:05"),
+		})
 	})
 
 	// Fast 500ms SSE stream so container drops & new container spawns animate smoothly in real time
@@ -941,5 +979,5 @@ func main() {
 	mux.Handle("/", http.FileServer(http.FS(subFS)))
 
 	log.Println("OpsPilot listening on :8080")
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	log.Fatal(http.ListenAndServe(":8080", withSecurityHeaders(mux)))
 }
