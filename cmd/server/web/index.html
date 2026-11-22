@@ -105,12 +105,27 @@
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function friendlyTarget(value){return value ? 'NovaStore shop copy' : 'NovaStore shop'}
 function podType(name){if(name.startsWith('demo-store'))return 'nova-store';if(name.startsWith('opspilot'))return 'control-plane';return 'system'}
+function setNodeHealth(id,healthy,copy,subtitle){
+  const node=document.getElementById(id);
+  if(!node)return;
+  node.className=node.className.replace(/\bgood\b|\bbad\b/g,'').trim()+' '+(healthy?'good':'bad');
+  node.innerHTML=`<span class="node-icon">${esc(copy)}</span><span class="node-copy"><strong>${esc(subtitle)}</strong><small>${healthy?'Healthy':'Unavailable'}</small></span><span class="node-status"></span>`;
+}
+function setCustomerHealth(healthy){
+  setNodeHealth('node-user',healthy,'WC','Customer');
+}
+function setStoreHealth(healthy){
+  setNodeHealth('node-store-a',healthy,'A','Shop copy A');
+  setNodeHealth('node-store-b',healthy,'B','Shop copy B');
+}
 function renderPods(pods){
   const list=Array.isArray(pods)?pods:[];
   const running=list.filter(p=>p.phase==='Running').length;
   const restarts=list.reduce((n,p)=>n+(Number(p.restarts)||0),0);
-  document.getElementById('metric-pods').textContent=running+' / '+list.length;
-  document.getElementById('metric-pods-detail').textContent=running===list.length?'healthy':'degraded';
+  const storePods=list.filter(p=>p.name && p.name.startsWith('demo-store'));
+  const runningStorePods=storePods.filter(p=>p.phase==='Running').length;
+  document.getElementById('metric-pods').textContent=runningStorePods+' / '+storePods.length;
+  document.getElementById('metric-pods-detail').textContent=runningStorePods===storePods.length?'healthy':'degraded';
   document.getElementById('metric-restarts').textContent=restarts;
   const el=document.getElementById('pod-table');
   el.innerHTML=list.length?list.map(p=>{
@@ -118,7 +133,8 @@ function renderPods(pods){
     const friendly=p.display_name||p.name;
     return `<tr><td><strong>${esc(friendly)}</strong></td><td><span class="badge ${cls}"><i></i>${esc(p.phase==='Running'?'Healthy':p.phase)}</span></td><td>${esc(p.restarts)}</td><td>${esc(podType(p.name)==='nova-store'?'NovaStore shop':podType(p.name)==='control-plane'?'OpsPilot control plane':'System')}</td></tr>`;
   }).join(''):'<tr><td colspan="4" style="color:#667480">No workloads observed</td></tr>';
-  const storePods=list.filter(p=>p.name && p.name.startsWith('demo-store'));
+  const controlPods=list.filter(p=>p.name && p.name.startsWith('opspilot'));
+  setNodeHealth('node-control',controlPods.some(p=>p.phase==='Running'),'OP','OpsPilot');
   const storeA=document.getElementById('node-store-a');
   const storeB=document.getElementById('node-store-b');
   [storeA,storeB].forEach((node,index)=>{
@@ -151,10 +167,26 @@ function renderIncidents(items){
 }
 async function checkStore(){
   try{
-    const r=await fetch('/store/api/status',{cache:'no-store'});
-    const d=await r.json();
-    document.getElementById('shop-state').textContent=r.ok?'Healthy':'Unavailable';
+    const [healthResponse, productsResponse]=await Promise.all([
+      fetch('/store/api/status',{cache:'no-store'}),
+      fetch('/store/api/products',{cache:'no-store'})
+    ]);
+    const [health,products]=await Promise.all([
+      healthResponse.json().catch(()=>null),
+      productsResponse.json().catch(()=>null)
+    ]);
+    const isHealthy=healthResponse.ok &&
+      productsResponse.ok &&
+      health?.status==='healthy' &&
+      health.database==='connected' &&
+      products?.status==='healthy' &&
+      Array.isArray(products.products);
+    setCustomerHealth(isHealthy);
+    setStoreHealth(isHealthy);
+    document.getElementById('shop-state').textContent=isHealthy?'Healthy':'Unavailable';
   }catch(e){
+    setCustomerHealth(false);
+    setStoreHealth(false);
     document.getElementById('shop-state').textContent='Unavailable';
   }
 }
