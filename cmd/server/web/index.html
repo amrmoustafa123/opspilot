@@ -15,7 +15,7 @@
     .layout{display:grid;grid-template-columns:minmax(480px,1.55fr) minmax(320px,.75fr);gap:12px;margin-top:12px}.panel{background:var(--surface);border:1px solid var(--border);border-radius:6px}.panelhead{height:48px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 16px}.panelhead h2{font-size:14px;margin:0}.panelhead span{color:var(--muted);font-size:12px}.table{width:100%;border-collapse:collapse}.table th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em;font-weight:600;height:36px;border-bottom:1px solid var(--border);padding:0 16px}.table td{height:49px;border-bottom:1px solid #edf0f2;padding:0 16px;font-size:13px}.table tr:last-child td{border-bottom:0}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}.badge{display:inline-flex;align-items:center;gap:6px;border-radius:10px;padding:3px 8px;font-size:11px;font-weight:700}.badge.running{background:#e8f4ee;color:#16704f}.badge.pending,.badge.unknown{background:#fff4d6;color:#805400}.badge.failed{background:#fdecea;color:#b42318}.badge i{width:5px;height:5px;border-radius:50%;background:currentColor}
     .shopcard{margin:12px;border:1px solid var(--border);border-radius:5px;overflow:hidden}.shopbar{height:44px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;background:#fafbfc;border-bottom:1px solid var(--border)}.shopbar strong{font-size:13px}.shopstate{font-size:11px;color:var(--green)}.shopframe{height:210px;background:white}.shopframe iframe{width:100%;height:100%;border:0}.shopactions{height:46px;display:flex;align-items:center;justify-content:flex-end;padding:0 12px;border-top:1px solid var(--border)}.shopactions a{font-size:12px;color:var(--blue);font-weight:700;text-decoration:none}
     .incidents{padding:12px}.incident{border:1px solid var(--border);border-left-width:3px;border-radius:4px;padding:11px 12px;margin-bottom:8px}.incident:last-child{margin-bottom:0}.incident.healed{border-left-color:var(--green)}.incident.open{border-left-color:var(--amber)}.incmeta{display:flex;justify-content:space-between;margin-bottom:7px}.incmeta strong{font-size:12px}.incmeta span{color:var(--muted);font-size:11px}.incident p{margin:5px 0;color:#46535d;font-size:12px}.incident code{font-size:11px}.triage{margin:9px 0 4px;padding:8px 10px;background:#f7f9fa;border:1px solid #edf0f2;border-radius:4px}.triage div{position:relative;padding:5px 0 5px 16px;font-size:11px;color:#46535d}.triage div:before{content:"";position:absolute;left:2px;top:9px;width:6px;height:6px;border-radius:50%;background:#7ea1ba}.triage div:last-child{color:#225a43}.triage div:last-child:before{background:var(--green)}.empty{height:180px;display:grid;place-items:center;color:var(--muted);text-align:center;font-size:12px}
-    .topology{height:230px;position:relative;display:grid;grid-template-columns:minmax(130px,.8fr) minmax(220px,1.4fr) minmax(130px,.8fr);align-items:center;gap:clamp(10px,2vw,22px);padding:22px clamp(12px,2.5vw,26px);background:linear-gradient(180deg,#fafcfd,#f6f8fa);border-bottom:1px solid var(--border);overflow:hidden}.topology-column{display:flex;flex-direction:column;gap:12px;min-width:0}.topology-column.middle{height:186px;justify-content:center}.topology-node{position:relative;width:100%;min-height:70px;border:1px solid #d7e0e5;border-radius:8px;background:white;display:flex;align-items:center;gap:10px;padding:12px 14px;box-shadow:0 4px 14px rgba(23,33,43,.06)}.topology-node.good{border-color:#71b79f}.topology-node.bad{border-color:#d98a82;background:#fff8f7}.topology-node.control{margin:auto 0}.topology-node.customer{margin:auto 0}.topology-node.store-a,.topology-node.store-b{width:100%}.node-icon{width:34px;height:34px;border-radius:7px;background:#edf3f6;color:#4f6b7d;display:grid;place-items:center;font-weight:800;font-size:12px;flex:0 0 auto}.node-copy{min-width:0}.node-copy strong{display:block;font-size:12px}.node-copy small{display:block;margin-top:5px;color:var(--muted);font-size:11px}.node-status{margin-left:auto;width:8px;height:8px;border-radius:50%;background:#16825d;box-shadow:0 0 0 3px #16825d18}.topology-node.bad .node-status{background:#b42318;box-shadow:0 0 0 3px #b4231818}.route-label{text-align:center;color:#7e8d97;font-size:10px;text-transform:uppercase;letter-spacing:.08em;margin:-4px 0}.topology-links{position:absolute;left:calc(50% - 88px);right:calc(50% - 88px);top:50%;height:1px;background:#aebcc3}.topology-links:before,.topology-links:after{content:"";position:absolute;width:7px;height:7px;border-top:1px solid #93a5af;border-right:1px solid #93a5af;top:-4px}.topology-links:before{left:-70px;transform:rotate(-135deg)}.topology-links:after{right:-70px;transform:rotate(45deg)}
+    .topology{height:auto;min-height:230px;position:relative;display:grid;grid-template-columns:minmax(130px,.8fr) minmax(220px,1.4fr) minmax(130px,.8fr);align-items:center;gap:clamp(10px,2vw,22px);padding:22px clamp(12px,2.5vw,26px);background:linear-gradient(180deg,#fafcfd,#f6f8fa);border-bottom:1px solid var(--border);overflow:hidden}.topology-column{display:flex;flex-direction:column;gap:12px;min-width:0}.topology-column.middle{height:auto;min-height:186px;justify-content:flex-start}.topology-node{position:relative;width:100%;min-height:70px;border:1px solid #d7e0e5;border-radius:8px;background:white;display:flex;align-items:center;gap:10px;padding:12px 14px;box-shadow:0 4px 14px rgba(23,33,43,.06)}.topology-node.good{border-color:#71b79f}.topology-node.bad{border-color:#d98a82;background:#fff8f7}.topology-node.control{margin:auto 0}.topology-node.customer{margin:auto 0}.topology-node.store-a,.topology-node.store-b{width:100%}.node-icon{width:34px;height:34px;border-radius:7px;background:#edf3f6;color:#4f6b7d;display:grid;place-items:center;font-weight:800;font-size:12px;flex:0 0 auto}.node-copy{min-width:0}.node-copy strong{display:block;font-size:12px}.node-copy small{display:block;margin-top:5px;color:var(--muted);font-size:11px}.node-status{margin-left:auto;width:8px;height:8px;border-radius:50%;background:#16825d;box-shadow:0 0 0 3px #16825d18}.topology-node.bad .node-status{background:#b42318;box-shadow:0 0 0 3px #b4231818}.route-label{text-align:center;color:#7e8d97;font-size:10px;text-transform:uppercase;letter-spacing:.08em;margin:-4px 0}.topology-links{position:absolute;left:calc(50% - 88px);right:calc(50% - 88px);top:50%;height:1px;background:#aebcc3}.topology-links:before,.topology-links:after{content:"";position:absolute;width:7px;height:7px;border-top:1px solid #93a5af;border-right:1px solid #93a5af;top:-4px}.topology-links:before{left:-70px;transform:rotate(-135deg)}.topology-links:after{right:-70px;transform:rotate(45deg)}
     :root{--canvas:#090e14;--surface:#111821;--surface-raised:#151e29;--border:#263240;--ink:#e6edf5;--muted:#91a0b1;--nav:#0c1219;--nav2:#1a2634;--blue:#60a5fa;--green:#34d399;--amber:#fbbf24;--red:#fb7185}
     body{background:radial-gradient(circle at top right,#111827 0,#090e14 38%,#080c12 100%);font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
     .shell{display:block;width:100%}
@@ -49,13 +49,30 @@
     .topology-column.control-column:before{content:"CONTROL PLANE"}
     .topology-column.store-column:before{content:"NOVA STORE WORKLOAD"}
     .topology-column.client-column:before{content:"CLIENT"}
-    .topology-column.store-column{height:186px;border:1px dashed #5b7184;border-radius:10px;padding:20px 10px 10px;background:rgba(96,165,250,.025)}
+    .topology-column.store-column{height:auto;min-height:186px;border:1px dashed #5b7184;border-radius:10px;padding:20px 10px 10px;background:rgba(96,165,250,.025)}
     .architecture-links{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
     .architecture-path{fill:none;stroke:#66839a;stroke-width:2;stroke-linecap:round;stroke-dasharray:7 8;animation:architecture-flow 1.2s linear infinite}
     .architecture-endpoint{fill:#66839a;stroke:#d5e4ee;stroke-width:2}
     #architecture-arrow path{fill:#66839a}
     @keyframes architecture-flow{to{stroke-dashoffset:-30}}
-    @media(max-width:1050px){.shell{display:block}.layout{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}.topology{grid-template-columns:minmax(118px,.8fr) minmax(190px,1.4fr) minmax(118px,.8fr);gap:12px;padding-inline:16px}}@media(max-width:600px){.content{padding:12px}.topbar{padding:0 12px}.toplinks a{display:none}.metrics{grid-template-columns:1fr}.guide{grid-template-columns:1fr}.severity-bar{align-items:flex-start;flex-wrap:wrap}.severity-select{flex:1}.severity-bar select{width:100%;min-width:0}.severity-bar span{width:100%;margin:4px 0 0}.table th:nth-child(3),.table td:nth-child(3){display:none}.topology{grid-template-columns:88px 1fr 88px;gap:8px;padding:16px 10px}.topology-node{min-height:64px;padding:8px}.node-icon{display:none}.node-copy strong{font-size:11px}}
+    .panelhead-actions{display:flex;align-items:center;gap:10px}
+    .fullscreen-button{height:30px;min-width:30px;border:1px solid var(--border);border-radius:6px;background:var(--surface-raised);color:#a9bac7;cursor:pointer;display:grid;place-items:center;font-size:16px;line-height:1}
+    .fullscreen-button:hover{border-color:#60a5fa;color:#dbeafe}
+    #workloads:fullscreen{width:100vw;height:100vh;overflow:auto;background:#090e14;padding:24px}
+    #workloads:fullscreen .topology{min-height:calc(100vh - 96px);grid-template-columns:minmax(170px,.7fr) minmax(520px,2fr) minmax(170px,.7fr)}
+    #workloads:fullscreen .topology-node{min-height:190px}
+    #workloads:fullscreen .store-column{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));min-height:420px}
+    .topology-column.store-column{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));align-content:start;gap:10px}
+    .topology-column.store-column .route-label{grid-column:1/-1}
+    .topology-node.control,.topology-node.customer{width:min(150px,100%);aspect-ratio:1/1.12;min-height:168px;margin:auto;flex-direction:column;justify-content:center;text-align:center;gap:8px}
+    .topology-node.control .node-icon,.topology-node.customer .node-icon{width:52px;height:52px;border-radius:10px;font-size:16px}
+    .topology-node.control .node-copy,.topology-node.customer .node-copy{margin:0}
+    .topology-node.control .node-status,.topology-node.customer .node-status{position:absolute;top:12px;right:12px;margin:0}
+    .topology-node.store-copy{height:168px;min-height:168px;flex-direction:column;justify-content:center;text-align:center;gap:8px;padding:10px}
+    .topology-node.store-copy .node-icon{width:48px;height:48px;border-radius:9px;font-size:15px}
+    .topology-node.store-copy .node-copy strong{font-size:12px}
+    .topology-node.store-copy .node-status{position:absolute;top:12px;right:12px;margin:0}
+    .topology-node.control:after,.topology-node.customer:after,.topology-node.store-copy:after{content:"";position:absolute;bottom:9px;left:50%;width:34px;height:3px;border-radius:3px;background:repeating-linear-gradient(90deg,#66839a 0 4px,transparent 4px 7px);transform:translateX(-50%)}
   </style>
 </head>
 <body>
@@ -98,7 +115,7 @@
       <section class="layout">
         <div>
           <div class="panel" id="workloads">
-            <div class="panelhead"><h2>Kubernetes workloads</h2><span id="last-update">Last update —</span></div>
+            <div class="panelhead"><h2>Kubernetes workloads</h2><div class="panelhead-actions"><span id="last-update">Last update —</span><button class="fullscreen-button" id="topology-fullscreen" type="button" onclick="toggleTopologyFullscreen()" aria-label="Expand architecture graph" title="Expand architecture graph">⛶</button></div></div>
             <div class="topology" id="topology" aria-label="Live architecture map">
               <svg class="architecture-links" viewBox="0 0 1000 230" preserveAspectRatio="none" aria-hidden="true">
                 <defs>
@@ -144,7 +161,7 @@
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function friendlyTarget(value){return value ? 'NovaStore shop copy' : 'NovaStore shop'}
 function podType(name){if(name.startsWith('demo-store'))return 'nova-store';if(name.startsWith('opspilot'))return 'control-plane';return 'system'}
-function setNodeHealth(id,healthy,copy,subtitle){
+function setNodeHealth(id,healthy,copy,subtitle,serviceType){
   const node=document.getElementById(id);
   if(!node)return;
   const nextState=healthy?'good':'bad';
@@ -160,10 +177,28 @@ function setNodeHealth(id,healthy,copy,subtitle){
   const status=node.querySelector('.node-copy small');
   if(icon)icon.textContent=copy;
   if(name)name.textContent=subtitle;
-  if(status)status.textContent=healthy?'Healthy':'Unavailable';
+  if(status)status.textContent=(healthy?'Healthy':'Unavailable')+(serviceType?' · '+serviceType:'');
 }
+async function toggleTopologyFullscreen(){
+  const panel=document.getElementById('workloads');
+  if(!panel)return;
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await panel.requestFullscreen();
+  }catch(error){
+    document.getElementById('topology-fullscreen').title='Fullscreen unavailable';
+  }
+}
+document.addEventListener('fullscreenchange',()=>{
+  const button=document.getElementById('topology-fullscreen');
+  if(!button)return;
+  const expanded=Boolean(document.fullscreenElement);
+  button.textContent=expanded?'×':'⛶';
+  button.setAttribute('aria-label',expanded?'Exit expanded architecture graph':'Expand architecture graph');
+  button.title=expanded?'Exit expanded graph':'Expand architecture graph';
+});
 function setCustomerHealth(healthy){
-  setNodeHealth('node-user',healthy,'WC','Customer');
+  setNodeHealth('node-user',healthy,'WC','Customer','Web client');
 }
 function setStoreStatus(healthy){
   const state=document.getElementById('shop-state');
@@ -188,10 +223,14 @@ function renderPods(pods){
     return `<tr><td><strong>${esc(friendly)}</strong></td><td><span class="badge ${cls}"><i></i>${esc(state)}${esc(readiness)}</span></td><td>${esc(p.restarts)}</td><td>${esc(podType(p.name)==='nova-store'?'NovaStore shop':podType(p.name)==='control-plane'?'OpsPilot control plane':'System')}</td></tr>`;
   }).join(''):'<tr><td colspan="4" style="color:#667480">No workloads observed</td></tr>';
   const controlPods=list.filter(p=>p.name && p.name.startsWith('opspilot'));
-  setNodeHealth('node-control',controlPods.some(p=>p.ready),'OP','OpsPilot');
+  setNodeHealth('node-control',controlPods.some(p=>p.ready),'GO','OpsPilot','Go control plane');
   const storeTopology=document.getElementById('store-topology');
   const topology=document.getElementById('topology');
-  topology.style.height=storePods.length>2?(230+(storePods.length-2)*82)+'px':'230px';
+  const workloadHeight=storePods.length>0
+    ?44+18+(storePods.length*70)+Math.max(0,storePods.length-1)*12
+    :230;
+  topology.style.height='auto';
+  storeTopology.style.minHeight=Math.max(186,workloadHeight)+'px';
   let routeLabel=storeTopology.querySelector('.route-label');
   if(!routeLabel){
     routeLabel=document.createElement('div');
@@ -233,9 +272,9 @@ function renderPods(pods){
       void node.offsetWidth;
       node.classList.add('status-changed');
     }
-    node.querySelector('.node-icon').textContent=copy;
+    node.querySelector('.node-icon').textContent='NS';
     node.querySelector('.node-copy strong').textContent=pod.display_name||'Store pod '+copy;
-    node.querySelector('.node-copy small').textContent=state;
+    node.querySelector('.node-copy small').textContent=state+' · NovaStore';
   });
 }
 function renderIncidents(items,stats){

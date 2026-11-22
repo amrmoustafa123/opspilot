@@ -73,7 +73,7 @@ SQLite-backed storefront (:8081)
 
 ### Frontend
 
-- A single embedded HTML/CSS/JavaScript dashboard is compiled into the Go binary.
+- A single HTML/CSS/JavaScript dashboard in `cmd/server/web/` is compiled into the Go binary.
 - Server-Sent Events refresh pod state and incident activity every 500 ms.
 - The UI distinguishes live pod state from the deliberately injected drill state.
 - NovaStore is shown through a reverse-proxy and iframe.
