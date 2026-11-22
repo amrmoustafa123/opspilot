@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"encoding/json"
@@ -63,6 +64,115 @@ func publishTelemetry() {
 		}
 		return true
 	})
+}
+
+func sendDiscordAlert(title, description string) {
+	webhook := strings.TrimSpace(os.Getenv("DISCORD_WEBHOOK_URL"))
+	if webhook == "" {
+		return
+	}
+	payload, err := json.Marshal(map[string]any{
+		"content": "<@324920582665928727> OpsPilot outage alert",
+		"embeds": []map[string]any{{
+			"title":       title,
+			"description": description,
+			"color":       15158332,
+			"timestamp":   time.Now().UTC().Format(time.RFC3339),
+		}},
+	})
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhook, bytes.NewReader(payload))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Printf("could not send Discord outage alert: %v", err)
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		log.Printf("Discord outage alert returned HTTP %d", resp.StatusCode)
+	}
+}
+
+func sendOTLPLog(eventName string, attributes map[string]any) {
+	endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT")), "/")
+	if endpoint == "" {
+		return
+	}
+	resourceAttributes := []map[string]any{
+		{"key": "service.name", "value": map[string]any{"stringValue": "opspilot"}},
+		{"key": "deployment.environment", "value": map[string]any{"stringValue": "kubernetes"}},
+	}
+	otelAttributes := make([]map[string]any, 0, len(attributes)+1)
+	otelAttributes = append(otelAttributes, map[string]any{
+		"key": "event.name", "value": map[string]any{"stringValue": eventName},
+	})
+	for key, value := range attributes {
+		switch typed := value.(type) {
+		case string:
+			otelAttributes = append(otelAttributes, map[string]any{"key": key, "value": map[string]any{"stringValue": typed}})
+		case bool:
+			otelAttributes = append(otelAttributes, map[string]any{"key": key, "value": map[string]any{"boolValue": typed}})
+		case int:
+			otelAttributes = append(otelAttributes, map[string]any{"key": key, "value": map[string]any{"intValue": fmt.Sprintf("%d", typed)}})
+		case int64:
+			otelAttributes = append(otelAttributes, map[string]any{"key": key, "value": map[string]any{"intValue": fmt.Sprintf("%d", typed)}})
+		default:
+			otelAttributes = append(otelAttributes, map[string]any{"key": key, "value": map[string]any{"stringValue": fmt.Sprint(typed)}})
+		}
+	}
+	payload, err := json.Marshal(map[string]any{
+		"resourceLogs": []map[string]any{{
+			"resource": map[string]any{"attributes": resourceAttributes},
+			"scopeLogs": []map[string]any{{
+				"scope": map[string]any{"name": "opspilot.web"},
+				"logRecords": []map[string]any{{
+					"timeUnixNano": fmt.Sprintf("%d", time.Now().UnixNano()),
+					"severityText": "INFO",
+					"body":         map[string]any{"stringValue": eventName},
+					"attributes":   otelAttributes,
+				}},
+			}},
+		}},
+	})
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	url := endpoint
+	if !strings.HasSuffix(url, "/v1/logs") {
+		url += "/v1/logs"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if header := strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_HEADERS")); header != "" {
+		for _, pair := range strings.Split(header, ",") {
+			name, value, ok := strings.Cut(pair, "=")
+			if ok {
+				req.Header.Set(strings.TrimSpace(name), strings.TrimSpace(value))
+			}
+		}
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Printf("could not export OTLP telemetry: %v", err)
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		log.Printf("OTLP telemetry export returned HTTP %d", resp.StatusCode)
+	}
 }
 
 var outageScenarios = []struct {
@@ -167,6 +277,13 @@ func reconcileRecoveredIncidents(pods []k8s.PodStatus) bool {
 		if incident.AutoHealed || strings.EqualFold(incident.Status, "Recovered") {
 			continue
 		}
+		status := strings.ToLower(strings.TrimSpace(incident.Status))
+		if status == "outage active" ||
+			status == "gemini triaging" ||
+			status == "recovery in progress" ||
+			status == "triage in progress" {
+			continue
+		}
 		prefix := podComponentPrefix(incident.TargetPod)
 		if prefix == "demo-store" && readyStorePods < 2 {
 			continue
@@ -248,6 +365,70 @@ func main() {
 			"uptime_seconds": int64(time.Since(serverStartedAt).Seconds()),
 		})
 	})
+	mux.HandleFunc("/api/telemetry/page", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		var payload struct {
+			Path      string `json:"path"`
+			Language  string `json:"language"`
+			Platform  string `json:"platform"`
+			UserAgent string `json:"user_agent"`
+			Timezone  string `json:"timezone"`
+			Width     int    `json:"width"`
+			Height    int    `json:"height"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&payload); err != nil {
+			http.Error(w, "invalid telemetry payload", http.StatusBadRequest)
+			return
+		}
+		clientIP := strings.TrimSpace(r.Header.Get("CF-Connecting-IP"))
+		if clientIP == "" {
+			clientIP = strings.TrimSpace(r.Header.Get("X-Forwarded-For"))
+			if comma := strings.Index(clientIP, ","); comma >= 0 {
+				clientIP = strings.TrimSpace(clientIP[:comma])
+			}
+		}
+		if clientIP == "" {
+			clientIP = r.RemoteAddr
+		}
+		country := strings.TrimSpace(r.Header.Get("CF-IPCountry"))
+		if country == "" {
+			country = strings.TrimSpace(r.Header.Get("X-Country-Code"))
+		}
+		region := strings.TrimSpace(r.Header.Get("X-Region"))
+		city := strings.TrimSpace(r.Header.Get("X-City"))
+		sendOTLPLog("page_view", map[string]any{
+			"client.address":          clientIP,
+			"client.country":          country,
+			"client.region":           region,
+			"client.city":             city,
+			"url.path":                payload.Path,
+			"user_agent.original":     payload.UserAgent,
+			"os.name":                 payload.Platform,
+			"browser.language":        payload.Language,
+			"browser.timezone":        payload.Timezone,
+			"browser.viewport_width":  payload.Width,
+			"browser.viewport_height": payload.Height,
+		})
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("/api/telemetry/error", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		var payload map[string]any
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&payload); err != nil {
+			http.Error(w, "invalid telemetry payload", http.StatusBadRequest)
+			return
+		}
+		sendOTLPLog("browser_error", payload)
+		message, _ := json.Marshal(payload)
+		sendDiscordAlert("OpsPilot: browser error", fmt.Sprintf("A browser error was reported.\n\n```json\n%s\n```", message))
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("/api/incidents", func(w http.ResponseWriter, r *http.Request) {
 		pods, _ := k8sClient.ListPods(r.Context(), "default")
 		if reconcileRecoveredIncidents(pods) {
@@ -261,6 +442,17 @@ func main() {
 		incidentsMu.RUnlock()
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"incidents": payload, "stats": stats})
+	})
+
+	mux.HandleFunc("/api/pods", func(w http.ResponseWriter, r *http.Request) {
+		pods, err := k8sClient.ListPods(r.Context(), "default")
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"pods": pods, "server_ts": time.Now().Format("15:04:05")})
 	})
 
 	storeURL, _ := url.Parse("http://demo-store-svc/")
@@ -364,7 +556,48 @@ func main() {
 		if generateWithAI {
 			plan, err := ai.GenerateOutage(ctx)
 			if err != nil {
-				http.Error(w, err.Error(), http.StatusServiceUnavailable)
+				failure := err.Error()
+				incID := fmt.Sprintf("INC-%06d", time.Now().UnixNano()%1000000)
+				failedIncident := Incident{
+					ID:         incID,
+					Timestamp:  time.Now().Format("15:04:05"),
+					TargetName: "NovaStore",
+					Severity:   "Outage",
+					Scenario:   "AI outage generation failed",
+					Status:     "Remediation blocked",
+					Diagnosis: ai.Diagnosis{
+						RootCause: "Gemini could not generate a permitted outage plan.",
+						Action:    "none",
+						Reasoning: failure,
+						Provider:  "gemini-error",
+						What:      "The random AI-induced outage was not injected.",
+						Broke:     "No NovaStore pod was changed because outage generation failed.",
+						Fix:       "No remediation was needed; retry after the Gemini outage-generation error is resolved.",
+					},
+					Timeline: []string{
+						"Gemini outage-generation request started",
+						"Gemini outage-generation request failed",
+						failure,
+					},
+				}
+				incidentsMu.Lock()
+				incidents = append([]Incident{failedIncident}, incidents...)
+				totalIncidents++
+				if len(incidents) > 8 {
+					incidents = incidents[:8]
+				}
+				incidentsMu.Unlock()
+				publishTelemetry()
+				if err := saveIncidentHistory("./data/incidents.json"); err != nil {
+					log.Printf("could not persist AI outage generation failure: %v", err)
+				}
+				sendDiscordAlert(
+					"OpsPilot: AI outage generation failed",
+					fmt.Sprintf("Gemini could not generate an outage plan.\n\n**Reason:** %s", failure),
+				)
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": failure})
 				return
 			}
 			requested = plan.Severity
@@ -421,7 +654,7 @@ func main() {
 			TargetName: k8s.HumanPodName(target),
 			Severity:   scenario.Severity,
 			Scenario:   scenario.Name,
-			Status:     "Triage in progress",
+			Status:     "Outage active",
 			Diagnosis: ai.Diagnosis{
 				Provider:  "gemini-2.5-flash",
 				What:      aiOutageReason,
@@ -455,6 +688,7 @@ func main() {
 					"Container exited with code 1",
 					"Collecting pod telemetry and service impact",
 				)
+				incidents[i].Status = "Gemini triaging"
 			}
 		}
 		incidentsMu.Unlock()
@@ -504,6 +738,11 @@ func main() {
 					"Repair AI completed RCA and prepared a fix plan",
 					fmt.Sprintf("Repair AI selected %s action", diag.Action),
 				)
+				if diag.Action == "restart_pod" || diag.Action == "scale_up" {
+					incidents[i].Status = "Recovery in progress"
+				} else {
+					incidents[i].Status = "Remediation blocked"
+				}
 			}
 		}
 		incidentsMu.Unlock()
@@ -625,6 +864,19 @@ func main() {
 			inc.Timeline = append(inc.Timeline,
 				"Remediation blocked",
 				"No replacement pod reached verified ready state",
+			)
+			reason := "No replacement pod reached verified ready state"
+			if diag.Provider == "gemini-error" {
+				reason = diag.Reasoning
+				if reason == "" {
+					reason = diag.RootCause
+				}
+			} else if diag.Action == "none" {
+				reason = "Policy guardrail blocked the Gemini recovery action"
+			}
+			sendDiscordAlert(
+				"OpsPilot: outage recovery failed",
+				fmt.Sprintf("**Incident:** %s — %s\n**Target:** %s\n**Reason:** %s", inc.ID, inc.Scenario, k8s.HumanPodName(inc.TargetPod), reason),
 			)
 		}
 

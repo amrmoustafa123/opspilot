@@ -152,6 +152,24 @@ spec:
                   name: opspilot-ai
                   key: GEMINI_API_KEY
                   optional: true
+            - name: DISCORD_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: opspilot-discord
+                  key: DISCORD_WEBHOOK_URL
+                  optional: true
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: opspilot-otel
+                  key: OTEL_EXPORTER_OTLP_ENDPOINT
+                  optional: true
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              valueFrom:
+                secretKeyRef:
+                  name: opspilot-otel
+                  key: OTEL_EXPORTER_OTLP_HEADERS
+                  optional: true
           ports:
             - containerPort: 8080
           readinessProbe:

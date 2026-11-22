@@ -36,6 +36,8 @@
     .try-demo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin-bottom:12px}.try-demo-copy{min-width:230px}.try-demo-copy strong{display:block;color:#edf4fb;font-size:14px}.try-demo-copy span{display:block;margin-top:3px;color:#94a3b3;font-size:12px}.try-demo-controls{display:flex;align-items:center;gap:8px}.try-demo-controls select{height:36px;min-width:220px}.try-demo-controls .outage{height:36px}
     .possible-outages{margin-top:7px;color:#94a3b3;font-size:11px}.possible-outages summary{cursor:pointer;color:#93c5fd}.possible-outages ul{margin:6px 0 0;padding:7px 8px 7px 24px;border:1px solid #263240;border-radius:6px;background:#101720}.possible-outages li{margin:3px 0}.possible-outages strong{display:inline;color:#dbe7f4;font-size:11px}
     .try-demo-controls .ai-outage{border-color:#60a5fa;background:#172538;color:#dbeafe;box-shadow:none}.try-demo-controls .ai-outage:hover{border-color:#93c5fd;background:#1e3a5f}
+    .try-demo-controls .outage{min-width:128px;min-height:36px;text-align:center;white-space:nowrap}.try-demo-controls .outage[aria-busy="true"]{color:transparent;position:relative;pointer-events:none}.try-demo-controls .outage[aria-busy="true"]:after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-8px 0 0 -8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:button-spin .7s linear infinite;color:#fff1f2}@keyframes button-spin{to{transform:rotate(360deg)}}
+    .speed-control{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(140px,220px) 42px;align-items:center;gap:9px;width:100%;height:36px;padding:0 9px;border:1px solid #263240;border-radius:8px;background:#111821;color:#aebbc8;font-size:11px;font-weight:800}.speed-control input{width:100%;accent-color:#60a5fa}.speed-control strong{color:#93c5fd;text-align:right;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
     .ai-thinking-stream{position:relative;color:#cbd5e1}.ai-thinking-stream.streaming:after{content:"";display:inline-block;width:6px;height:14px;margin-left:3px;vertical-align:-2px;background:#60a5fa;animation:thinking-cursor .75s steps(1,end) infinite}@keyframes thinking-cursor{50%{opacity:0}}
     .ai-agent-label{display:flex;align-items:center;gap:8px;margin:5px 0;padding:7px 9px;border:1px solid #5b4e8a;border-radius:8px;background:linear-gradient(100deg,#17152b,#101720);color:#ddd6fe;font-size:11px;font-weight:800}.ai-agent-label .gemini-badge{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;border:1px solid #8267d8;background:#24203c;box-shadow:0 0 12px rgba(167,139,250,.16)}.ai-agent-label svg{width:16px;height:16px;fill:none;stroke:#c4b5fd;stroke-width:1.7}.ai-agent-label small{display:block;color:#aeb8c7;font-size:9px;font-weight:700;margin-top:1px}
     .ai-thought-card{margin:7px 0;border:1px solid #35536b;border-radius:9px;background:linear-gradient(135deg,#111827,#15152a);overflow:hidden}.ai-thought-card summary{display:flex;align-items:center;gap:7px;padding:8px 10px;color:#ddd6fe;font-size:10px;font-weight:800}.ai-thought-card summary:before{content:"✦";display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#25213e;color:#c4b5fd}.ai-thought-card pre{margin:0;padding:9px 10px;border-top:1px solid #263240;color:#cbd5e1;background:rgba(13,20,28,.55)}
@@ -70,18 +72,27 @@
     .incident-progress{margin:8px 0;padding:7px 9px;border-radius:6px;background:#101720;color:#a9bac7;font-size:11px}.incident p{margin:4px 0}
     .incident{padding:8px 10px;margin-bottom:6px}.incmeta{align-items:center;margin-bottom:5px}.incmeta strong{display:flex;align-items:center;gap:7px}.incident-number{display:inline-grid;place-items:center;width:24px;height:24px;border:1px solid #60a5fa;border-radius:50%;background:#172538;color:#93c5fd;font-size:10px;font-weight:800;flex:0 0 auto}.incident > p{margin:3px 0!important}
     .incident-severity,.incident-kind{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:600}.incident-severity{border:1px solid #60a5fa;background:#172538;color:#93c5fd}.incident-severity.severity-minor{border-color:#34d399;color:#86efac}.incident-severity.severity-moderate{border-color:#fbbf24;color:#fde68a}.incident-severity.severity-major{border-color:#fb923c;color:#fdba74}.incident-severity.severity-critical{border-color:#fb7185;color:#fecdd3}.incident-severity.severity-catastrophic{border-color:#ef4444;background:#351923;color:#fca5a5}.incident-kind{border:1px solid #35536b;background:#101720;color:#b8c6d4;font-weight:500}.incident-state{color:#86efac;font-size:10px;font-weight:700}.incident-state.blocked{color:#fbbf24}.incident-meta-right{display:flex;align-items:center;gap:7px;margin-left:auto}.incident-meta-right .incident-state{white-space:nowrap}.incident-meta-right time{color:#8291a1;white-space:nowrap}
+    .incident-state.active{color:#fde68a}.incident-state.triaging{color:#c4b5fd}.incident-state.recovering{color:#93c5fd}.incident-state.recovered{color:#86efac}.incident.active{border-left-color:#fbbf24!important}.incident.triaging{border-left-color:#c4b5fd!important}.incident.recovering{border-left-color:#60a5fa!important}.incident.recovered{border-left-color:#34d399!important}
     .incident-progress{margin:5px 0;padding:5px 7px;font-size:10px}
     .incident-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:5px}.incident-summary p{padding:6px 8px;line-height:1.35;font-size:11px}.incident-summary strong{display:block;margin-bottom:2px}.incident-summary .summary-happened{border-left:3px solid #60a5fa}.incident-summary .summary-broke{border-left:3px solid #fb7185}.incident-summary .summary-fixed{border-left:3px solid #34d399}.incident-summary .summary-happened strong{color:#93c5fd}.incident-summary .summary-broke strong{color:#fecdd3}.incident-summary .summary-fixed strong{color:#86efac}
     .incident-evidence{display:grid;gap:4px;margin-top:5px}.incident-evidence details{border-color:#263240}.incident-evidence summary{padding:6px 8px;font-size:10px}.incident-evidence pre{padding:7px;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}.json-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.json-key{color:#93c5fd}.json-string{color:#86efac}.json-number{color:#fbbf24}.json-boolean{color:#c4b5fd}.json-null{color:#fb7185}
     .ai-timeline{counter-reset:timeline;position:relative;margin:0;padding:8px 8px 8px 34px;list-style:none;font-size:10px}.ai-timeline:before{content:"";position:absolute;left:16px;top:17px;bottom:17px;width:2px;border-radius:2px;background:#35536b}.ai-timeline li{counter-increment:timeline;position:relative;margin:5px 0;line-height:18px}.ai-timeline li:before{content:counter(timeline);position:absolute;left:-26px;top:0;display:inline-grid;place-items:center;width:18px;height:18px;border:2px solid #93c5fd;border-radius:50%;background:#172538;color:#dbeafe;font-size:9px;font-weight:800;box-shadow:0 0 0 3px #101720}
     .ai-summary.simple{grid-template-columns:.8fr 1.35fr 1.35fr}
     .ai-summary{display:none}
+    @media (min-width:1101px){
+      .try-demo-controls{display:grid;grid-template-columns:220px 112px 128px 190px minmax(180px,1fr);width:min(900px,72%);align-items:center}
+      .try-demo-controls select{width:100%;min-width:0}
+      .try-demo-controls .outage{width:128px}
+      .try-demo-controls .ai-outage{width:190px}
+      .speed-control{grid-column:5;min-width:180px}
+    }
     @media (max-width:1100px){
       .try-demo{align-items:flex-start;flex-direction:column}
       .try-demo-copy{width:100%}
-      .try-demo-controls{width:100%;display:grid;grid-template-columns:minmax(180px,1fr) auto auto auto;align-items:center}
+      .try-demo-controls{width:100%;display:grid;grid-template-columns:minmax(150px,1fr) 112px 128px 190px;align-items:center}
       .try-demo-controls select{width:100%;min-width:0}
       .try-demo-controls .outage{white-space:normal;text-align:center;line-height:1.15}
+      .speed-control{grid-column:1/-1}
     }
     @media (min-width:761px){
       .content{padding-top:12px}
@@ -297,6 +308,11 @@
           </label>
           <button class="outage" id="chaos-btn" onclick="simulateOutage()">Trigger outage</button>
           <button class="outage ai-outage" id="ai-chaos-btn" type="button" onclick="simulateAIOutage()">Random AI-induced outage</button>
+          <label class="speed-control" for="demo-speed">
+            <span>Demo speed</span>
+            <input id="demo-speed" type="range" min="0.5" max="2" step="0.5" value="0.5" aria-label="Demo animation speed">
+            <strong id="demo-speed-value">0.5×</strong>
+          </label>
         </div>
       </section>
       <section class="metrics">
@@ -374,6 +390,7 @@
 <script>
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 const streamedThinking=new Map();
+let demoSpeed=0.5;
 function animateThinking(pre,thinking,incidentKey){
   const key=incidentKey+'|thinking';
   const state=streamedThinking.get(key)||{shown:0,full:'',timer:null};
@@ -389,7 +406,7 @@ function animateThinking(pre,thinking,incidentKey){
       state.timer=null;
       pre.classList.remove('streaming');
     }
-  },18);
+  },18/demoSpeed);
   streamedThinking.set(key,state);
 }
 function highlightJson(value){
@@ -535,7 +552,7 @@ function setAIAgentState(mode,message){
           agent.style.left=Math.max(20,Math.min(window.innerWidth-100,box.left+box.width*.76))+'px';
           agent.style.top=(box.top+52)+'px';
         }
-      },1800);
+      },1800/demoSpeed);
     }else{
       agent.style.left=(window.innerWidth*.68)+'px';
       agent.style.top=(window.innerHeight*.28)+'px';
@@ -555,7 +572,7 @@ function setAIAgentState(mode,message){
   }
   if(mode==='complete'){
     if(aiAgentTimer)clearTimeout(aiAgentTimer);
-    aiAgentTimer=setTimeout(()=>setAIAgentState('idle','Gemini agent ready'),5000);
+    aiAgentTimer=setTimeout(()=>setAIAgentState('idle','Gemini agent ready'),5000/demoSpeed);
   }
 }
 function setAIAgentIdle(){
@@ -687,7 +704,9 @@ function renderIncidents(items,stats){
     const cause=String(d.what_broke||rawCause||
       (`The "${scenarioName}" event is under investigation; pod telemetry and Kubernetes events are being correlated before a guarded recovery is selected.`));
     const recovered=Boolean(i.auto_healed)||/^recovered$/i.test(state);
-    const investigating=/^triage in progress$/i.test(state);
+    const investigating=/^(triage in progress|outage active|gemini triaging|recovery in progress)$/i.test(state);
+    const activeState=state.toLowerCase();
+    const incidentPhase=recovered?'recovered':activeState==='outage active'?'active':activeState==='gemini triaging'?'triaging':activeState==='recovery in progress'?'recovering':'blocked';
     const what=String(d.what_happened||
       `The ${String(severity||'').toLowerCase()+' '}outage test, "${scenarioName}", affected ${target} during live checkout traffic.`);
     const broke=String(d.what_broke||cause);
@@ -722,13 +741,17 @@ function renderIncidents(items,stats){
     const timeline=Array.isArray(i.timeline)?i.timeline:[];
     const progress=recovered
       ?'Recovered'
-      :investigating
-        ?(d.action?'Fix in progress':'AI analyzing')
-        :'Review needed';
+      :activeState==='outage active'
+        ?'Outage active · waiting for Gemini'
+        :activeState==='gemini triaging'
+          ?'Gemini agent is triaging the affected pod'
+          :activeState==='recovery in progress'
+            ?'Recovery agent is applying and verifying the fix'
+            :'Review needed';
     const severityClass=String(severity||'outage').toLowerCase().replace(/[^a-z0-9]+/g,'-');
     const incidentKey=`${i.timestamp||''}|${target}|${i.scenario||''}`;
-    return `<article class="incident ${recovered?'healed':'open'}" data-incident-key="${esc(incidentKey)}">
-      <div class="incmeta"><strong><span class="incident-number">${String(inc.length-index).padStart(2,'0')}</span><span class="incident-severity severity-${esc(severityClass)}">${esc(severity||'Outage')}</span><span class="incident-kind">${esc(scenarioName)}</span></strong><span class="incident-meta-right"><span class="incident-state ${recovered?'':'blocked'}">${esc(recovered?'Recovered':state)}</span><time>${esc(i.timestamp)}</time></span></div>
+    return `<article class="incident ${recovered?'healed':'open'} ${typeof incidentPhase==='string'?incidentPhase:''}" data-incident-key="${esc(incidentKey)}">
+      <div class="incmeta"><strong><span class="incident-number">${String(inc.length-index).padStart(2,'0')}</span><span class="incident-severity severity-${esc(severityClass)}">${esc(severity||'Outage')}</span><span class="incident-kind">${esc(scenarioName)}</span></strong><span class="incident-meta-right"><span class="incident-state ${recovered?'recovered':incidentPhase}">${esc(recovered?'Recovered':state)}</span><time>${esc(i.timestamp)}</time></span></div>
       <p><strong>${esc(target)}</strong> · ${esc(i.scenario||'NovaStore outage')}</p>
       <div class="incident-progress">${esc(progress)}</div>
       ${providerLabel?`<div class="ai-agent-label"><span class="gemini-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c1.3 5.1 4.7 8.5 9.8 9.8-5.1 1.3-8.5 4.7-9.8 9.8C10.7 16.7 7.3 13.3 2.2 12 7.3 10.7 10.7 7.3 12 2.2Z"/><circle cx="12" cy="12" r="1.4"/></svg></span><span>${esc(providerLabel)}<small>AI agent analysis</small></span></div>`:''}
@@ -750,7 +773,7 @@ function renderIncidents(items,stats){
     const newestTarget=newest.target_name||friendlyTarget(newest.target_pod||'');
     const newestKey=`${newest.timestamp||''}|${newestTarget}|${newest.scenario||''}`;
     const newestRecovered=Boolean(newest.auto_healed)||/^recovered$/i.test(String(newest.status||''));
-    const newestInvestigating=/^triage in progress$/i.test(String(newest.status||''));
+    const newestInvestigating=/^(triage in progress|outage active|gemini triaging|recovery in progress)$/i.test(String(newest.status||''));
     if(newestInvestigating&&aiAgentIncidentKey!==newestKey){
       aiAgentIncidentKey=newestKey;
       const thought=String(newest.diagnosis?.ai_thinking||newest.diagnosis?.thinking||'');
@@ -910,9 +933,7 @@ async function simulateAIOutage(){
 async function simulateOutage(aiGenerated=false){
   const b=document.getElementById(aiGenerated?'ai-chaos-btn':'chaos-btn');
   const severitySelect=document.getElementById('severity-select');
-  const original=aiGenerated?'Random AI-induced outage':'Trigger outage';
   activeOutages++;
-  b.textContent=activeOutages===1?'Injecting outage…':'Injecting outages ('+activeOutages+')…';
   b.setAttribute('aria-busy','true');
   showToast('Outage injection started','busy');
   const severity=aiGenerated?'random':severitySelect.value;
@@ -930,13 +951,15 @@ async function simulateOutage(aiGenerated=false){
     await refreshAfterOutage();
     showToast('Outage injected; recovery is in progress','success');
   }catch(error){
-    const message=error.name==='AbortError'?'Outage request timed out':'Outage request failed';
+    const detail=String(error.message||'').replace(/\s+/g,' ').trim();
+    const message=error.name==='AbortError'
+      ?'Outage request timed out'
+      :'Outage request failed'+(detail?': '+detail:'');
     document.getElementById('stream-state').textContent=message;
     showToast(message,'error');
   }finally{
     clearTimeout(timeout);
     activeOutages=Math.max(0,activeOutages-1);
-    b.textContent=activeOutages>0?(activeOutages===1?'Injecting outage…':'Injecting outages ('+activeOutages+')…'):original;
     if(activeOutages===0)b.removeAttribute('aria-busy');
   }
 }
@@ -953,7 +976,30 @@ function connectSSE(){
   };
   es.onerror=()=>document.getElementById('stream-state').textContent='Reconnecting';
 }
-connectSSE();loadBuildInfo();checkStore();setInterval(checkStore,1000);
+  async function pollPodSnapshot(){
+    try{
+      const response=await fetch('/api/pods',{cache:'no-store'});
+      if(!response.ok)return;
+      const data=await response.json();
+      if(Array.isArray(data.pods)){
+        renderPods(data.pods);
+        document.getElementById('last-update').textContent='Last update '+new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date());
+      }
+    }catch(_){}
+  }
+const demoSpeedControl=document.getElementById('demo-speed');
+const demoSpeedValue=document.getElementById('demo-speed-value');
+function applyDemoSpeed(){
+  demoSpeed=Number(demoSpeedControl?.value||0.5);
+  if(demoSpeedValue)demoSpeedValue.textContent=demoSpeed.toFixed(1)+'×';
+  const agent=document.getElementById('ai-agent');
+  if(agent)agent.style.transitionDuration=(1.1/demoSpeed)+'s';
+  document.documentElement.style.setProperty('--demo-speed',String(demoSpeed));
+}
+demoSpeedControl?.addEventListener('input',applyDemoSpeed);
+applyDemoSpeed();
+
+connectSSE();loadBuildInfo();checkStore();pollPodSnapshot();setInterval(checkStore,1000);setInterval(pollPodSnapshot,1500);
 setInterval(()=>{
   buildUptimeSeconds++;
   document.getElementById('build-uptime').textContent=formatUptime(buildUptimeSeconds);
@@ -966,6 +1012,36 @@ setInterval(()=>{
   }
 },45000);
 window.addEventListener('resize',()=>requestAnimationFrame(updateArchitectureLinks));
+(()=>{
+  const sendPageTelemetry=()=>{
+    const payload=JSON.stringify({
+      path:location.pathname+location.search,
+      language:navigator.language||'',
+      platform:navigator.platform||'',
+      user_agent:navigator.userAgent||'',
+      timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'',
+      width:window.screen?.width||0,
+      height:window.screen?.height||0
+    });
+    if(navigator.sendBeacon)navigator.sendBeacon('/api/telemetry/page',new Blob([payload],{type:'application/json'}));
+  };
+  sendPageTelemetry();
+  window.addEventListener('pageshow',sendPageTelemetry);
+  window.addEventListener('error',event=>{
+    navigator.sendBeacon('/api/telemetry/error',new Blob([JSON.stringify({
+      message:event.message||'Browser error',
+      source:event.filename||location.href,
+      line:Number(event.lineno)||0,
+      column:Number(event.colno)||0
+    })],{type:'application/json'}));
+  });
+  window.addEventListener('unhandledrejection',event=>{
+    navigator.sendBeacon('/api/telemetry/error',new Blob([JSON.stringify({
+      message:String(event.reason||'Unhandled promise rejection'),
+      source:location.href
+    })],{type:'application/json'}));
+  });
+})();
 if('ResizeObserver' in window){
   const topologyObserver=new ResizeObserver(()=>requestAnimationFrame(updateArchitectureLinks));
   const topology=document.getElementById('topology');
