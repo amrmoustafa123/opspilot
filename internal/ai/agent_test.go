@@ -30,6 +30,31 @@ func TestAnalyzeIncidentUsesFallbackWithoutKey(t *testing.T) {
 	}
 }
 
+func TestFallbackDiagnosisUsesIncidentContext(t *testing.T) {
+	t.Setenv("GEMINI_API_KEY", "")
+	t.Setenv("GEMINI_API_KEY_FILE", "")
+	originalDir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chdir(originalDir)
+	})
+
+	minor := AnalyzeIncident(context.Background(), "Minor incident: Slow checkout response; 1 NovaStore copy/copies exited")
+	catastrophic := AnalyzeIncident(context.Background(), "Catastrophic incident: Complete NovaStore outage; 2 NovaStore copy/copies exited")
+
+	if minor.RootCause == catastrophic.RootCause {
+		t.Fatal("fallback root causes must differ between outage scenarios")
+	}
+	if minor.What == catastrophic.What {
+		t.Fatal("fallback what-happened text must differ between outage scenarios")
+	}
+}
+
 func TestRetrieveRunbooks(t *testing.T) {
 	matches := RetrieveRunbooks("pod process crash and container exit", 2)
 	if len(matches) == 0 {

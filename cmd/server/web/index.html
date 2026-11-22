@@ -502,7 +502,7 @@ function renderPods(pods){
   requestAnimationFrame(updateArchitectureLinks);
 }
 function renderIncidents(items,stats){
-  const inc=Array.isArray(items)?items:[];
+  const inc=Array.isArray(items)?[...items].sort((a,b)=>String(b.timestamp||'').localeCompare(String(a.timestamp||''))):[];
   const totals=stats||{};
   document.getElementById('metric-incidents').textContent=Number.isInteger(totals.resolved)?totals.resolved:0;
   document.getElementById('metric-recovered').textContent=(Number.isInteger(totals.resolved)?totals.resolved:0)+' recovered';
@@ -533,10 +533,8 @@ function renderIncidents(items,stats){
     const what=String(d.what_happened||(legacyOOM?'The demonstration intentionally stopped the NovaStore checkout worker. Customers could no longer reach that shop copy.':i.scenario||'A NovaStore outage test affected the storefront.'));
     const broke=String(d.what_broke||cause);
     let fix=String(d.fix_taken||'');
-    if(recovered){
-      fix=d.action==='scale_up'
-        ?'OpsPilot added another healthy NovaStore copy and Kubernetes returned checkout traffic to ready copies.'
-        :'OpsPilot restarted the affected NovaStore copy and Kubernetes replaced it with a fresh healthy copy.';
+    if(!fix&&recovered){
+      fix='OpsPilot completed guarded recovery for '+(i.scenario||'this NovaStore outage')+': Kubernetes restored healthy NovaStore capacity and verified checkout readiness.';
     }
     if(!recovered&&!fix)fix='AI analysis is complete, but a guarded recovery has not yet restored a verified healthy copy.';
     const provider=d.provider?String(d.provider):'';

@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -201,6 +202,14 @@ func reconcileRecoveredIncidents(pods []k8s.PodStatus) bool {
 	return changed
 }
 
+func reverseChronologicalIncidents(source []Incident) []Incident {
+	copyOfIncidents := append([]Incident(nil), source...)
+	sort.SliceStable(copyOfIncidents, func(i, j int) bool {
+		return copyOfIncidents[i].Timestamp > copyOfIncidents[j].Timestamp
+	})
+	return copyOfIncidents
+}
+
 func saveIncidentHistory(path string) error {
 	incidentsMu.RLock()
 	payload, err := json.MarshalIndent(incidents, "", "  ")
@@ -247,7 +256,7 @@ func main() {
 			}
 		}
 		incidentsMu.RLock()
-		payload := append([]Incident(nil), incidents...)
+		payload := reverseChronologicalIncidents(incidents)
 		stats := map[string]int{"total": totalIncidents, "resolved": resolvedIncidents}
 		incidentsMu.RUnlock()
 		w.Header().Set("Content-Type", "application/json")
@@ -307,7 +316,7 @@ func main() {
 				}
 			}
 			incidentsMu.RLock()
-			incCopy := append([]Incident(nil), incidents...)
+			incCopy := reverseChronologicalIncidents(incidents)
 			statsCopy := map[string]int{
 				"total":    totalIncidents,
 				"resolved": resolvedIncidents,

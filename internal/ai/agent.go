@@ -65,6 +65,65 @@ func RetrieveRunbooks(query string, limit int) []Runbook {
 	return result
 }
 
+func fallbackDiagnosis(telemetry string) Diagnosis {
+	severity := "Outage"
+	scenario := "NovaStore outage"
+	if before, _, ok := strings.Cut(telemetry, " incident:"); ok {
+		severity = strings.TrimSpace(before)
+	}
+	if _, after, ok := strings.Cut(telemetry, " incident: "); ok {
+		if details, _, ok := strings.Cut(after, "; "); ok {
+			scenario = strings.TrimSpace(details)
+		}
+	}
+
+	rootCause := "The NovaStore checkout worker stopped unexpectedly."
+	what := "The " + strings.ToLower(severity) + " outage test, \"" + scenario + "\", affected a NovaStore shop copy during active checkout traffic."
+	broke := "The affected shop copy stopped responding, so customers could receive an unavailable page or an HTTP 503 error."
+	reasoning := "A fresh container gives the checkout service a clean process and restores readiness."
+
+	switch strings.ToLower(scenario) {
+	case "slow checkout response":
+		rootCause = "A NovaStore checkout process became slow enough to disrupt live requests."
+		broke = "Checkout requests became slow and could time out while the affected shop copy remained in service."
+		reasoning = "Restarting the affected copy clears stalled process state and restores normal checkout latency."
+	case "checkout process panic":
+		rootCause = "A NovaStore checkout process panicked and exited unexpectedly."
+		broke = "The affected checkout process stopped, causing checkout requests to lose one shop copy."
+		reasoning = "Replacing the panicked process with a fresh container is the bounded recovery."
+	case "novastore replica failure":
+		rootCause = "One or more NovaStore replicas stopped serving checkout traffic."
+		broke = "Replica capacity dropped, so remaining NovaStore copies handled a larger share of checkout traffic."
+		reasoning = "A fresh replica restores capacity and Kubernetes readiness before traffic is restored."
+	case "region-level service degradation":
+		rootCause = "Multiple NovaStore replicas became unavailable at the same time."
+		broke = "Both shop copies were unavailable, leaving the storefront unable to serve checkout traffic."
+		reasoning = "Replacing the unavailable copies restores two ready replicas and service capacity."
+	case "complete novastore outage":
+		rootCause = "No healthy NovaStore copy remained available for checkout traffic."
+		broke = "The complete shop service was unavailable, so customers could not reach checkout."
+		reasoning = "Recycling the failed copies must restore at least two ready NovaStore replicas."
+	}
+
+	fix := "OpsPilot restarted the affected " + severity + " NovaStore copy and Kubernetes replaced it with a fresh healthy copy."
+	response, _ := json.Marshal(map[string]string{
+		"root_cause": rootCause,
+		"action":     "restart_pod",
+		"reasoning":  reasoning,
+	})
+	return Diagnosis{
+		RootCause: rootCause,
+		Action:    "restart_pod",
+		Reasoning: reasoning,
+		Provider:  "deterministic-fallback",
+		What:      what,
+		Broke:     broke,
+		Fix:       fix,
+		Thinking:  reasoning,
+		Response:  string(response),
+	}
+}
+
 // AnalyzeIncident uses structured LLM reasoning with deterministic action guardrails.
 func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
 	apiKey := strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
@@ -94,17 +153,7 @@ func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
 		}
 	}
 	if apiKey == "" {
-		return Diagnosis{
-			RootCause: "The NovaStore checkout worker stopped unexpectedly.",
-			Action:    "restart_pod",
-			Reasoning: "A fresh container gives the checkout service a clean process and restores readiness.",
-			Provider:  "deterministic-fallback",
-			What:      "The test deliberately stopped a NovaStore shop copy while checkout traffic was active.",
-			Broke:     "The affected shop copy stopped responding, so customers could receive an unavailable-page response or an HTTP 503 error.",
-			Fix:       "OpsPilot restarted the affected copy, and Kubernetes started a fresh healthy copy.",
-			Thinking:  "The shop copy exited, so restoring a fresh process is the safest bounded recovery.",
-			Response:  `{"root_cause":"The NovaStore checkout worker stopped unexpectedly.","action":"restart_pod","reasoning":"A fresh container gives the checkout service a clean process and restores readiness."}`,
-		}
+		return fallbackDiagnosis(telemetry)
 	}
 
 	prompt := fmt.Sprintf(`You are an autonomous SRE agent writing for a non-technical operations audience. Analyze this Kubernetes telemetry and respond ONLY with valid JSON matching {"root_cause":"...","what_happened":"...","what_broke":"...","fix_taken":"...","action":"restart_pod|scale_up|none","reasoning":"..."}. Explain what happened, which customer-facing service broke, and what the system should do to fix it. Do not use unexplained acronyms. Do not claim a fix was completed unless the telemetry says recovery occurred. Telemetry: %s`, telemetry)

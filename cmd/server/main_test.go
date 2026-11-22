@@ -96,3 +96,15 @@ func TestReconcileRecoveredIncidents(t *testing.T) {
 		t.Fatalf("resolvedIncidents = %d, want 1", resolvedIncidents)
 	}
 }
+
+func TestReverseChronologicalIncidents(t *testing.T) {
+	ordered := reverseChronologicalIncidents([]Incident{
+		{ID: "INC-OLDER", Timestamp: "17:46:10"},
+		{ID: "INC-NEWER", Timestamp: "17:51:20"},
+		{ID: "INC-MIDDLE", Timestamp: "17:47:15"},
+	})
+
+	if ordered[0].ID != "INC-NEWER" || ordered[1].ID != "INC-MIDDLE" || ordered[2].ID != "INC-OLDER" {
+		t.Fatalf("incident order = %+v, want newest to oldest", ordered)
+	}
+}
