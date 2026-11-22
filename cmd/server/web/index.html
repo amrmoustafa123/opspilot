@@ -38,7 +38,7 @@
     .shopcard{border-color:var(--border);background:#111821}.shopbar{background:#151e29;border-bottom-color:var(--border)}.shopbar strong{color:#dce6f1}.shopstate{color:#86efac}.shopstate.unavailable{color:#fb7185}.shopframe{background:#090e14}.shopactions{border-top-color:var(--border)}.shopactions a{color:#93c5fd}
     .incidents{background:#111821}.incident{border-color:#263240;background:#151e29}.incident.healed{border-left-color:#34d399}.incident.open{border-left-color:#fbbf24}.incmeta strong{color:#dbe7f4}.incmeta span{color:#8291a1}.incident p{color:#9aa8b7}.triage{background:#101720;border-color:#263240}.triage div{color:#9aa8b7}.empty{color:#7f8f9f}
     .ai-summary{display:grid;grid-template-columns:.8fr 1.35fr 1.35fr;gap:6px;margin:8px 0}.ai-summary div{min-width:0;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#101720}.ai-summary small{display:block;margin-bottom:3px;color:#8291a1;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}.ai-summary span{display:block;color:#cbd5e1;font-size:11px;line-height:1.35}.ai-provider{color:#93c5fd!important;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-    .try-demo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin-bottom:12px}.try-demo-copy{min-width:230px}.try-demo-copy strong{display:block;color:#edf4fb;font-size:14px}.try-demo-copy span{display:block;margin-top:3px;color:#94a3b3;font-size:12px}.try-demo-controls{display:flex;align-items:center;gap:8px}.try-demo-controls select{height:36px;min-width:220px}.try-demo-controls .outage{height:36px}
+    .try-demo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin-bottom:12px}.try-demo-copy{flex:0 0 230px;min-width:230px}.try-demo-copy strong{display:block;color:#edf4fb;font-size:14px}.try-demo-copy span{display:block;margin-top:3px;color:#94a3b3;font-size:12px}.try-demo-controls{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px}.try-demo-controls select{height:36px;min-width:220px}.try-demo-controls .outage{height:36px}
     .possible-outages{margin-top:7px;color:#94a3b3;font-size:11px}.possible-outages summary{cursor:pointer;color:#93c5fd}.possible-outages ul{margin:6px 0 0;padding:7px 8px 7px 24px;border:1px solid #263240;border-radius:6px;background:#101720}.possible-outages li{margin:3px 0}.possible-outages strong{display:inline;color:#dbe7f4;font-size:11px}
     .try-demo-controls .ai-outage{border-color:#60a5fa;background:#172538;color:#dbeafe;box-shadow:none}.try-demo-controls .ai-outage:hover{border-color:#93c5fd;background:#1e3a5f}
     .try-demo-controls .outage{min-width:128px;min-height:36px;text-align:center;white-space:nowrap}.try-demo-controls .outage[aria-busy="true"]{color:transparent;position:relative;pointer-events:none}.try-demo-controls .outage[aria-busy="true"]:after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-8px 0 0 -8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:button-spin .7s linear infinite;color:#fff1f2}@keyframes button-spin{to{transform:rotate(360deg)}}
@@ -86,11 +86,17 @@
     .ai-summary.simple{grid-template-columns:.8fr 1.35fr 1.35fr}
     .ai-summary{display:none}
     @media (min-width:1101px){
-      .try-demo-controls{display:grid;grid-template-columns:220px 112px 128px 190px 220px;width:min(1120px,78%);gap:10px;align-items:center}
+      .try-demo-controls{display:grid;grid-template-columns:minmax(180px,220px) 112px 128px 190px minmax(180px,220px);width:100%;max-width:980px;gap:10px;align-items:center}
       .try-demo-controls select{width:100%;min-width:0}
       .try-demo-controls .outage{width:128px}
       .try-demo-controls .ai-outage{width:190px}
-      .speed-control{grid-column:5;min-width:220px}
+      .speed-control{grid-column:5;min-width:180px}
+      .try-demo-copy{min-width:230px;max-width:300px}
+    }
+    @media (min-width:1101px) and (max-width:1250px){
+      .try-demo-controls{grid-template-columns:minmax(170px,1fr) 112px 128px 190px minmax(170px,1fr);max-width:none}
+      .try-demo-controls .ai-outage{width:190px}
+      .speed-control{min-width:170px}
     }
     @media (max-width:1100px){
       .try-demo{align-items:flex-start;flex-direction:column}
