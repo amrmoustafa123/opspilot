@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"hash/fnv"
+	"sort"
+	"strings"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -19,6 +22,14 @@ type PodStatus struct {
 	Ready           bool   `json:"ready"`
 	ReadyContainers int    `json:"ready_containers"`
 	TotalContainers int    `json:"total_containers"`
+}
+
+type EventStatus struct {
+	Type      string `json:"type"`
+	Reason    string `json:"reason"`
+	Message   string `json:"message"`
+	Count     int32  `json:"count"`
+	Timestamp string `json:"timestamp"`
 }
 
 type Client struct {
@@ -67,6 +78,60 @@ func (c *Client) ListPods(ctx context.Context, namespace string) ([]PodStatus, e
 
 func (c *Client) DeletePod(ctx context.Context, namespace, name string) error {
 	return c.cs.CoreV1().Pods(namespace).Delete(ctx, name, metav1.DeleteOptions{})
+}
+
+func (c *Client) GetPodLogs(ctx context.Context, namespace, name string, tailLines int64) (string, error) {
+	options := &corev1.PodLogOptions{TailLines: &tailLines}
+	stream, err := c.cs.CoreV1().Pods(namespace).GetLogs(name, options).Stream(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer stream.Close()
+	var builder strings.Builder
+	buffer := make([]byte, 16*1024)
+	for {
+		n, readErr := stream.Read(buffer)
+		if n > 0 {
+			builder.Write(buffer[:n])
+			if builder.Len() >= 64*1024 {
+				break
+			}
+		}
+		if readErr != nil {
+			break
+		}
+	}
+	return builder.String(), nil
+}
+
+func (c *Client) ListEvents(ctx context.Context, namespace, podName string) ([]EventStatus, error) {
+	events, err := c.cs.CoreV1().Events(namespace).List(ctx, metav1.ListOptions{FieldSelector: "involvedObject.name=" + podName})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]EventStatus, 0, len(events.Items))
+	for _, event := range events.Items {
+		timestamp := event.LastTimestamp.Time
+		if timestamp.IsZero() {
+			timestamp = event.EventTime.Time
+		}
+		out = append(out, EventStatus{
+			Type: event.Type, Reason: event.Reason, Message: event.Message, Count: event.Count,
+			Timestamp: timestamp.UTC().Format(time.RFC3339),
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Timestamp > out[j].Timestamp })
+	return out, nil
+}
+
+func (c *Client) ScaleDeployment(ctx context.Context, namespace, name string, replicas int32) error {
+	deployment, err := c.cs.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return err
+	}
+	deployment.Spec.Replicas = &replicas
+	_, err = c.cs.AppsV1().Deployments(namespace).Update(ctx, deployment, metav1.UpdateOptions{})
+	return err
 }
 
 func HumanPodName(hostname string) string {

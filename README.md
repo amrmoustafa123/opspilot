@@ -1,119 +1,168 @@
-# 🛡️ OpsPilot — Autonomous Kubernetes & AI Self-Healing Guardian
+# OpsPilot
 
-**OpsPilot** is a cloud-native site reliability engineering (SRE) control plane written in **Go**. It continuously monitors live Kubernetes (`k3s`) workloads, detects service degradation or pod failures in real time, diagnoses root causes using a **guardrailed AI remediation agent**, and executes safe, deterministic recovery actions before end users are impacted.
+OpsPilot is a portfolio-grade SRE and Kubernetes operations platform. It is not
+presented as an AI that automatically fixes an arbitrary cluster. It is a Go
+control plane for observing workloads, injecting controlled sample failures,
+correlating Kubernetes evidence, requesting structured Gemini analysis, applying
+only allowlisted actions, and recording incident outcomes.
 
-> **Live Interactive Demo:** `https://ftp.sh` *(Zero-login sandbox — click "Simulate Service Outage" to watch the Go AI agent detect, diagnose, and heal a failing workload live.)*
+The live demo has a clear purpose: demonstrate Kubernetes recovery behavior and
+an SRE workflow on two replicas of a sample storefront.
 
----
-
-## 🏗️ System Architecture
+## How the platform works
 
 ```text
-[ End User / Recruiter Browser ]
-               │  HTTPS (TLS via cert-manager + Let's Encrypt)
-               ▼
-     [ Traefik Ingress Controller ]
-               │
-               ▼
-┌──────────────────────────────────────────────────────────┐
-│  OpsPilot Control Plane (Go 1.26 Distroless Container)    │
-│                                                          │
-│  ├── Embedded Web UI (//go:embed single-binary static)   │
-│  ├── K8s Watcher & Controller (official client-go SDK)   │
-│  └── Guardrailed AI SRE Agent                            │
-│       ├── Structured JSON Schema Output (Gemini 2.5)     │
-│       └── Deterministic Policy Allowlist & Rate Limiter  │
-└──────────────┬───────────────────────────┬───────────────┘
-               │ In-Cluster RBAC           │ Self-Healing Action
-               ▼                           ▼
-     [ Kubernetes API Server ]    [ Target Workloads (demo-worker) ]
+Browser
+  |
+  | HTTPS
+  v
+Traefik Ingress + cert-manager
+  |
+  v
+OpsPilot Go control plane (:8080)
+  |-- pod inventory, logs, and events through client-go
+  |-- structured Gemini 2.5 Flash diagnosis
+  |-- lexical runbook retrieval
+  |-- restart_pod / scale_up / none policy guardrail
+  |-- SSE telemetry and JSON incident history
+  |
+  v
+demo-store Deployment (NovaStore, 2 replicas)
+  |
+  v
+SQLite-backed storefront (:8081)
 ```
 
-### Why This Architecture Matters
-* **Zero-Trust Container Security:** Compiled into a static, non-root `gcr.io/distroless/static-debian12` image (<25 MB) with zero shell access and strict least-privilege Kubernetes `Role`/`RoleBinding` permissions.
-* **Deterministic AI Guardrails:** Instead of allowing an LLM arbitrary shell or cluster access, the Go agent enforces strict structured JSON schemas and validates every proposed action against a hard-coded policy allowlist (`restart_pod`, `scale_up`, `none`) before touching the Kubernetes API.
-* **Single-Binary Deployment:** Frontend assets are embedded directly into the compiled Go binary using `//go:embed`, simplifying CI/CD and eliminating separate static-file servers.
+### Backend
 
----
+| Component | Implementation | Responsibility |
+|---|---|---|
+| Control server | Go `net/http` | Embedded UI, store proxy, REST/SSE APIs, incident lifecycle |
+| Kubernetes client | `k8s.io/client-go` | In-cluster inventory, pod deletion, pod logs, events, deployment scaling |
+| AI analysis | Gemini REST API | Structured diagnosis after evidence collection |
+| Guardrails | Local Go allowlist | Accept only `restart_pod`, `scale_up`, or `none` |
+| Runbook retrieval | Local lexical index | Retrieve relevant procedures for the collected incident evidence |
+| Incident history | Atomic JSON file under `./data` | Persist incident records across OpsPilot container restarts |
+| Sample store | Go + SQLite | Real checkout/catalog behavior and an intentional process-crash endpoint |
 
-## ✅ What Is Completed (v0.1 — Current Milestone)
+### Infrastructure
 
-* **Cloud Infrastructure & Edge Routing:**
-  * Provisioned lightweight Kubernetes (`k3s`) control plane on Linux VPS.
-  * Configured **Traefik** Ingress routing with automated **Let's Encrypt** TLS provisioning and renewal via `cert-manager`.
-  * Added automated Discord webhook alerting for SSL certificate issuance and expiration monitoring.
-* **Go Control Plane & Kubernetes Integration (`internal/k8s`):**
-  * Built in-cluster Kubernetes client using `k8s.io/client-go` (`rest.InClusterConfig()`).
-  * Implemented real-time pod inventory inspection (`ListPods`) and automated fault remediation (`DeletePod` self-healing recycle).
-  * Scoped cluster access via dedicated `ServiceAccount`, `Role`, and `RoleBinding`.
-* **AI Incident Diagnosis Engine (`internal/ai`):**
-  * Built structured LLM root-cause analysis pipeline targeting Gemini 2.5 Flash (`responseMimeType: application/json`) with a deterministic local fallback for zero-downtime live demos.
-  * Implemented action-validation guardrails to block unapproved or destructive remediation commands.
-* **Interactive Demo Sandbox (`cmd/server` & `web/`):**
-  * Created fault-injection endpoint (`POST /api/chaos`) and live telemetry endpoint (`GET /api/pods`) served alongside an embedded web dashboard.
+- k3s runs both Deployments and their Services.
+- NovaStore uses two replicas behind `demo-store-svc`.
+- OpsPilot uses one replica with a dedicated ServiceAccount.
+- Traefik terminates external routing and cert-manager issues TLS certificates.
+- External addresses and hostnames are deployment-specific and documented in
+  `k8s/redirect.yaml`.
+- Images are built once and imported into the k3s containerd runtime.
 
----
+### Security
 
-## 🚀 Roadmap & What Is Needed Next
+- The OpsPilot container runs as `nonroot` and uses a distroless image.
+- Kubernetes pod security is restricted with dropped capabilities,
+  `allowPrivilegeEscalation: false`, and `readOnlyRootFilesystem: true`.
+- A namespace `Role` grants only pod and event read/delete access plus bounded
+  deployment get/list/watch/update access.
+- Gemini credentials come from `GEMINI_API_KEY`; Kubernetes credentials come
+  from an optional `opspilot-ai` Secret, never from a source-controlled key.
+- The secret value is mounted as an environment variable from
+  `secretKeyRef`, not baked into an image or manifest.
+- The AI response cannot execute shell commands or access arbitrary Kubernetes
+  resources; Go validates the action and target before Kubernetes calls.
+- Scale operations are capped between 2 and 5 replicas.
+- `.env.example` is the only tracked environment template.
 
-### Phase 1: Real-Time Observability & UI Overhaul *(In Progress)*
-* [ ] **Frontend Upgrade:** Rebuild `web/` with **React + TypeScript + Tailwind CSS** featuring a live node/pod topology graph, real-time incident timeline, and latency/CPU sparklines.
-* [ ] **Server-Sent Events (SSE) / WebSockets:** Replace 4-second HTTP polling with a Go channel-based SSE broadcaster (`k8s.io/client-go` SharedInformers) for sub-second UI updates when pods terminate and recreate.
-* [ ] **Live Gemini API Integration:** Mount `GEMINI_API_KEY` via Kubernetes `Secret` and stream live pod logs (`GetLogs`) + Kubernetes `Events` into the AI prompt context.
+### Frontend
 
-### Phase 2: Autoscaling & Persistent Runbook Memory (RAG)
-* [ ] **Horizontal Pod Autoscaler (HPA) Integration:** Add `autoscaling/v2` HPA manifests and allow the AI agent to dynamically adjust deployment replica counts (`deployments/scale`) during simulated traffic spikes.
-* [ ] **Incident History & Runbook RAG (`pgvector`):** Deploy PostgreSQL with `pgvector` on `k3s` to store past incident embeddings and match incoming failures against historical SRE runbooks.
-* [ ] **Discord Incident Reports:** Push rich Discord embeds summarizing root cause, MTTR (Mean Time to Recovery), and action taken after every self-healing event.
+- A single embedded HTML/CSS/JavaScript dashboard is compiled into the Go binary.
+- Server-Sent Events refresh pod state and incident activity every 500 ms.
+- The UI distinguishes live pod state from the deliberately injected drill state.
+- NovaStore is shown through a reverse-proxy and iframe.
+- The incident panel exposes root-cause text, provider mode, timeline, runbooks,
+  pod logs, and Kubernetes events.
 
-### Phase 3: CI/CD Automation
-* [ ] **Self-Hosted GitHub Actions Runner:** Configure automated build-and-rollout pipeline on push to `main` (`docker build` -> `k3s ctr images import` -> `kubectl rollout restart`).
+### Deployment concerns
 
----
+- The GitHub Actions workflow is intended for a self-hosted runner that can access
+  Docker, k3s, and containerd on the target host.
+- Deployment is a local image import plus `kubectl apply` and rollout status checks.
+- Rolling replacement waits for a ready pod before an incident is marked recovered.
+- Incident history is local node/container storage in this portfolio topology;
+  production use should replace it with durable object storage or PostgreSQL.
+- Production monitoring is out of scope for this demo. The repository does not
+  claim Prometheus/Datadog/Mimir collection or real on-call alerting.
 
-## 🛠️ Local & Cluster Deployment
+## Explicit demo behavior
 
-## Run the storefront locally
+- `/api/chaos` is a controlled fault-injection endpoint. It sends `/crash` to
+  selected NovaStore pods to stop a real process; it does not generate fake pod
+  inventory.
+- A pod process exit, Kubernetes pod state, replacement readiness, and the
+  storefront health API are all real observations.
+- When `GEMINI_API_KEY` is absent, OpsPilot uses a clearly labeled deterministic
+  fallback. This is intentional demo behavior, not a live Gemini call.
+- With a valid key, Gemini receives pod logs, Kubernetes events, and retrieved
+  runbook text and must return JSON. Invalid JSON or API errors become blocked
+  `none` diagnoses or explicit error diagnoses.
+- `scale_up` is implemented through the Kubernetes Deployments API. It is bounded
+  and limited to the `demo-store` workload.
+- Pod log collection is an on-demand snapshot using `pods/log`; it is not a
+  distributed log platform or log retention system.
+- Runbook history is a small persistent incident JSON store plus lexical
+  runbook retrieval. This is not a vector database or external RAG service.
 
-The storefront is a standalone project under
-[`demo-projects/fieldworks-store`](demo-projects/fieldworks-store). It has its own
-Go module, SQLite database, in-process response cache, REST API, Docker setup,
-and embedded frontend.
+## API surfaces
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/events` | Live pods, incidents, and totals through SSE |
+| `POST` | `/api/chaos?severity=minor\|moderate\|major\|critical\|catastrophic\|random` | Inject a controlled NovaStore process crash |
+| `GET` | `/api/store-preview` | Reverse-proxy storefront health preview |
+| `GET` | `/store/*` | Reverse-proxied NovaStore application |
+| `GET` | `/api/incidents` | Incident history endpoint |
+
+## Configure Gemini
+
+Create the Kubernetes Secret before deployment:
+
+```bash
+kubectl -n default create secret generic opspilot-ai \
+  --from-literal=GEMINI_API_KEY='<your-key>'
+```
+
+For local execution, export the key instead:
+
+```bash
+export GEMINI_API_KEY='<your-key>'
+go run ./cmd/server
+```
+
+Never commit API keys. Rotate a key immediately if it has already been exposed.
+
+## Local and cluster commands
+
+Run the storefront independently:
 
 ```bash
 cd demo-projects/fieldworks-store
 go run ./cmd/demo-store
 ```
 
-Open `http://localhost:8081`. Data is stored in `./data/store.sqlite`.
-
-### Docker Compose
+Build and deploy OpsPilot:
 
 ```bash
-cd demo-projects/fieldworks-store
-docker compose up --build
-```
-
-This starts only the self-contained storefront and a named volume for SQLite.
-The service is available at `http://localhost:8081`.
-
-### Configuration
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `APP_ADDR` | `:8081` | HTTP listen address |
-| `DATABASE_PATH` | `./data/store.sqlite` | Persistent SQLite database path |
-
-The existing Kubernetes deployment remains available below for the OpsPilot
-control-plane demonstration.
-
-```bash
-# 1. Build minimal distroless container image
 docker build -t opspilot:local .
-
-# 2. Import image into k3s containerd runtime
 sudo docker save opspilot:local | sudo k3s ctr images import -
-
-# 3. Apply RBAC, Workloads, Service, and HTTPS Ingress
 sudo k3s kubectl apply -f k8s/
+sudo k3s kubectl rollout status deployment/opspilot --timeout=60s
+sudo k3s kubectl rollout status deployment/demo-store --timeout=60s
 ```
+
+## Validation
+
+```bash
+go test ./...
+go build ./...
+```
+
+The test suite covers AI fallback and allowlist behavior, runbook retrieval,
+Kubernetes identity helpers, and incident persistence helpers.

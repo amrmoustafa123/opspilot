@@ -46,7 +46,7 @@
       <section class="guide" aria-label="How to use this demo">
         <div class="guide-step"><strong><b>1</b>Use the sample shop</strong><p>NovaStore runs two independent copies behind one load balancer, so one failed copy should not stop the shop.</p></div>
         <div class="guide-step"><strong><b>2</b>Cause a real outage</strong><p>Click “Simulate outage.” This deliberately stops one NovaStore process, just like a production crash.</p></div>
-        <div class="guide-step"><strong><b>3</b>Watch it recover</strong><p>OpsPilot detects the failure, checks AI diagnosis, replaces the process, and waits until the shop is usable again.</p></div>
+        <div class="guide-step"><strong><b>3</b>Watch it recover</strong><p>OpsPilot correlates pod state, logs, and events, presents a diagnosis, and applies only an allowlisted recovery through Kubernetes.</p></div>
       </section>
       <section class="severity-bar">
         <label for="severity-select">Outage size</label>
@@ -74,7 +74,7 @@
             <div class="panelhead"><h2>Kubernetes workloads</h2><span id="last-update">Last update —</span></div>
             <div class="topology" id="topology" aria-label="Live architecture map">
               <div class="topology-column">
-                <div class="topology-node control good" id="node-control"><span class="node-icon">OP</span><span class="node-copy"><strong>OpsPilot</strong><small>AI control plane</small></span><span class="node-status"></span></div>
+                <div class="topology-node control good" id="node-control"><span class="node-icon">OP</span><span class="node-copy"><strong>OpsPilot</strong><small>SRE control plane</small></span><span class="node-status"></span></div>
               </div>
               <div class="topology-column middle" id="store-topology">
                 <div class="route-label">Load-balanced service · loading pods</div>
@@ -171,7 +171,7 @@ function renderIncidents(items,stats){
     const severity=i.severity?` · ${esc(i.severity)} severity`:'';
     const scenario=i.scenario?`<p><strong>Drill:</strong> ${esc(i.scenario)}</p>`:'';
     const summary=i.auto_healed?'The shop stopped, OpsPilot identified it, replaced the failed copy, and confirmed the shop was usable again.':'OpsPilot identified the outage but stopped before applying an unsafe action.';
-    return `<article class="incident ${i.auto_healed?'healed':'open'}"><div class="incmeta"><strong>${esc(i.id)} · ${esc(state.toUpperCase())}${severity}</strong><span>${esc(i.timestamp)}</span></div><p><strong>What happened:</strong> ${esc(summary)}</p>${scenario}<p><strong>Shop copy:</strong> ${esc(target)}</p>${steps}<p><strong>Likely cause:</strong> ${esc(d.root_cause||'Analyzing live pod telemetry…')}</p><p><strong>Automatic action:</strong> ${esc(d.action||'pending')} · Recovery in ${i.mttr_ms?esc(i.mttr_ms)+' ms':'measuring'}</p></article>`;
+    return `<article class="incident ${i.auto_healed?'healed':'open'}"><div class="incmeta"><strong>${esc(i.id)} · ${esc(state.toUpperCase())}${severity}</strong><span>${esc(i.timestamp)}</span></div><p><strong>What happened:</strong> ${esc(summary)}</p>${scenario}<p><strong>Shop copy:</strong> ${esc(target)}</p>${steps}<p><strong>Likely cause:</strong> ${esc(d.root_cause||'Analyzing live pod telemetry…')}</p><p><strong>Diagnosis mode:</strong> ${esc(d.provider||'pending')}</p><p><strong>Automatic action:</strong> ${esc(d.action||'pending')} · Recovery in ${i.mttr_ms?esc(i.mttr_ms)+' ms':'measuring'}</p></article>`;
   }).join('');
 }
 async function checkStore(){

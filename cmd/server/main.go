@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -24,17 +26,20 @@ import (
 var embeddedWeb embed.FS
 
 type Incident struct {
-	ID         string       `json:"id"`
-	Timestamp  string       `json:"timestamp"`
-	TargetPod  string       `json:"target_pod"`
-	TargetName string       `json:"target_name"`
-	Severity   string       `json:"severity"`
-	Scenario   string       `json:"scenario"`
-	Diagnosis  ai.Diagnosis `json:"diagnosis"`
-	AutoHealed bool         `json:"auto_healed"`
-	MTTRMs     int64        `json:"mttr_ms"`
-	Status     string       `json:"status"`
-	Timeline   []string     `json:"timeline"`
+	ID         string            `json:"id"`
+	Timestamp  string            `json:"timestamp"`
+	TargetPod  string            `json:"target_pod"`
+	TargetName string            `json:"target_name"`
+	Severity   string            `json:"severity"`
+	Scenario   string            `json:"scenario"`
+	Diagnosis  ai.Diagnosis      `json:"diagnosis"`
+	AutoHealed bool              `json:"auto_healed"`
+	MTTRMs     int64             `json:"mttr_ms"`
+	Status     string            `json:"status"`
+	Timeline   []string          `json:"timeline"`
+	PodLogs    string            `json:"pod_logs,omitempty"`
+	Events     []k8s.EventStatus `json:"events,omitempty"`
+	Runbooks   []ai.Runbook      `json:"runbooks,omitempty"`
 }
 
 var (
@@ -57,13 +62,65 @@ var outageScenarios = []struct {
 	{"Catastrophic", "Complete NovaStore outage", "The storefront has no healthy shop copies", 2},
 }
 
+func loadIncidentHistory(path string) {
+	payload, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	var stored []Incident
+	if json.Unmarshal(payload, &stored) != nil {
+		log.Printf("ignoring unreadable incident history: %s", path)
+		return
+	}
+	incidentsMu.Lock()
+	incidents = stored
+	totalIncidents = len(stored)
+	for _, incident := range stored {
+		if incident.AutoHealed {
+			resolvedIncidents++
+		}
+	}
+	incidentsMu.Unlock()
+}
+
+func saveIncidentHistory(path string) error {
+	incidentsMu.RLock()
+	payload, err := json.MarshalIndent(incidents, "", "  ")
+	incidentsMu.RUnlock()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0750); err != nil {
+		return err
+	}
+	temp := path + ".tmp"
+	if err := os.WriteFile(temp, payload, 0600); err != nil {
+		return err
+	}
+	return os.Rename(temp, path)
+}
+
 func main() {
+	loadIncidentHistory("./data/incidents.json")
 	k8sClient, err := k8s.NewInCluster()
 	if err != nil {
 		log.Fatalf("failed to init k8s client: %v", err)
 	}
 
 	mux := http.NewServeMux()
+
+	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]bool{"healthy": true})
+	})
+	mux.HandleFunc("/api/incidents", func(w http.ResponseWriter, r *http.Request) {
+		incidentsMu.RLock()
+		payload := append([]Incident(nil), incidents...)
+		stats := map[string]int{"total": totalIncidents, "resolved": resolvedIncidents}
+		incidentsMu.RUnlock()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"incidents": payload, "stats": stats})
+	})
 
 	storeURL, _ := url.Parse("http://demo-store-svc/")
 	storeProxy := httputil.NewSingleHostReverseProxy(storeURL)
@@ -83,7 +140,7 @@ func main() {
 		resp, err := client.Get("http://demo-store-svc/")
 		if err != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(`<div style="font-family:system-ui;background:#450a0a;color:#fecaca;padding:16px;border-radius:8px;border:1px solid #991b1b;"><strong>🚨 503 SERVICE UNAVAILABLE:</strong> NovaStore container crashed! Waiting for Kubernetes + OpsPilot AI self-healing...</div>`))
+			_, _ = w.Write([]byte(`<div style="font-family:system-ui;background:#450a0a;color:#fecaca;padding:16px;border-radius:8px;border:1px solid #991b1b;"><strong>🚨 503 SERVICE UNAVAILABLE:</strong> NovaStore container crashed! Waiting for Kubernetes + guarded OpsPilot recovery...</div>`))
 			return
 		}
 		defer resp.Body.Close()
@@ -215,7 +272,17 @@ func main() {
 		incidentsMu.Unlock()
 
 		// 2. Run AI Agent diagnosis & recycle crashed pod so fresh container spawns immediately
-		telemetry := fmt.Sprintf("%s incident: %s; %d NovaStore copy/copies exited with code 1 while serving live checkout traffic", scenario.Severity, scenario.Name, len(targets))
+		podLogs := ""
+		var events []k8s.EventStatus
+		if target != "" {
+			podLogs, _ = k8sClient.GetPodLogs(ctx, "default", target, 100)
+			events, _ = k8sClient.ListEvents(ctx, "default", target)
+		}
+		runbooks := ai.RetrieveRunbooks(scenario.Name+" "+podLogs+" "+fmt.Sprint(events), 3)
+		telemetry := fmt.Sprintf(
+			"%s incident: %s; %d NovaStore copy/copies exited with code 1 while serving live checkout traffic.\nPod logs:\n%s\nKubernetes events:\n%v\nRetrieved runbooks:\n%v",
+			scenario.Severity, scenario.Name, len(targets), podLogs, events, runbooks,
+		)
 		diag := ai.AnalyzeIncident(ctx, telemetry)
 		time.Sleep(450 * time.Millisecond)
 
@@ -266,9 +333,51 @@ func main() {
 			if !replacementReady {
 				healed = false
 			}
+		} else if diag.Action == "scale_up" {
+			incidentsMu.Lock()
+			for i := range incidents {
+				if incidents[i].ID == incID {
+					incidents[i].Timeline = append(incidents[i].Timeline,
+						"AI diagnosis classified scale_up",
+						"Policy guardrail approved bounded replica scaling",
+					)
+				}
+			}
+			incidentsMu.Unlock()
+			podsBefore, _ := k8sClient.ListPods(ctx, "default")
+			desired := int32(len(targets) + 1)
+			if desired < 2 {
+				desired = 2
+			}
+			if desired > 5 {
+				desired = 5
+			}
+			if err := k8sClient.ScaleDeployment(ctx, "default", "demo-store", desired); err == nil {
+				for i := 0; i < 20; i++ {
+					time.Sleep(250 * time.Millisecond)
+					pods, listErr := k8sClient.ListPods(ctx, "default")
+					if listErr != nil {
+						continue
+					}
+					ready := 0
+					for _, pod := range pods {
+						if strings.HasPrefix(pod.Name, "demo-store") && pod.Ready {
+							ready++
+						}
+					}
+					if ready >= int(desired) {
+						healed = true
+						break
+					}
+				}
+			}
+			_ = podsBefore
 		}
 
 		inc.Diagnosis = diag
+		inc.PodLogs = podLogs
+		inc.Events = events
+		inc.Runbooks = runbooks
 		inc.AutoHealed = healed
 		inc.MTTRMs = time.Since(start).Milliseconds()
 		inc.Status = "Recovered"
@@ -300,6 +409,9 @@ func main() {
 			resolvedIncidents++
 		}
 		incidentsMu.Unlock()
+		if err := saveIncidentHistory("./data/incidents.json"); err != nil {
+			log.Printf("could not persist incident history: %v", err)
+		}
 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(inc)
