@@ -301,14 +301,15 @@ function renderIncidents(items,stats){
     const severity=i.severity?` · ${esc(i.severity)} severity`:'';
     const cause=String(d.root_cause||'Analyzing telemetry');
     const shortCause=cause.length>92?cause.slice(0,89)+'…':cause;
-    return `<article class="incident ${i.auto_healed?'healed':'open'}"><div class="incmeta"><strong>${esc(i.id)} · ${esc(state.toUpperCase())}${severity}</strong><span>${esc(i.timestamp)}</span></div><p><strong>${esc(target)}</strong> · ${esc(i.scenario||'Outage drill')}</p>${steps}<p><strong>Cause:</strong> ${esc(shortCause)}</p><p><strong>${esc(d.action||'pending')}</strong> · ${i.mttr_ms?esc(i.mttr_ms)+' ms':'measuring'} · ${esc(d.provider||'pending')}</p></article>`;
+    const recovered=Boolean(i.auto_healed)||/^recovered$/i.test(state);
+    return `<article class="incident ${recovered?'healed':'open'}"><div class="incmeta"><strong>${esc(i.id)} · ${esc(state.toUpperCase())}${severity}</strong><span>${esc(i.timestamp)}</span></div><p><strong>${esc(target)}</strong> · ${esc(i.scenario||'Outage drill')}</p>${steps}<p><strong>Cause:</strong> ${esc(shortCause)}</p><p><strong>${esc(d.action||'pending')}</strong> · ${i.mttr_ms?esc(i.mttr_ms)+' ms':'measuring'} · ${esc(d.provider||'pending')}</p></article>`;
   }).join('');
 }
 let previewHealth=null;
 let activeOutages=0;
 
 function updateStorePreview(isHealthy){
-  if(previewHealth===false && isHealthy){
+  if(previewHealth!==isHealthy){
     const frame=document.getElementById('shop-preview');
     frame.src='/store/?t='+Date.now();
   }

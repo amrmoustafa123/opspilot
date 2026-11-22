@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"opspilot/internal/ai"
+	"opspilot/internal/k8s"
 )
 
 func TestSaveAndLoadIncidentHistory(t *testing.T) {
@@ -66,5 +67,32 @@ func TestLoadIncidentHistoryReconcilesContradictoryStatus(t *testing.T) {
 	}
 	if incidents[0].Status != "Remediation blocked" {
 		t.Fatalf("status = %q, want Remediation blocked", incidents[0].Status)
+	}
+}
+
+func TestReconcileRecoveredIncidents(t *testing.T) {
+	incidentsMu.Lock()
+	incidents = []Incident{{
+		ID: "INC-RECOVERED", TargetPod: "demo-store-old", Status: "Remediation blocked",
+	}}
+	resolvedIncidents = 0
+	incidentsMu.Unlock()
+
+	pods := []k8s.PodStatus{
+		{Name: "demo-store-new-a", Ready: true},
+		{Name: "demo-store-new-b", Ready: true},
+		{Name: "opspilot-control", Ready: true},
+	}
+	if !reconcileRecoveredIncidents(pods) {
+		t.Fatal("healthy store replicas should reconcile blocked incident")
+	}
+
+	incidentsMu.RLock()
+	defer incidentsMu.RUnlock()
+	if !incidents[0].AutoHealed || incidents[0].Status != "Recovered" {
+		t.Fatalf("reconciled incident = %+v", incidents[0])
+	}
+	if resolvedIncidents != 1 {
+		t.Fatalf("resolvedIncidents = %d, want 1", resolvedIncidents)
 	}
 }

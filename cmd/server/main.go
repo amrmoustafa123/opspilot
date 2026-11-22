@@ -90,6 +90,50 @@ func loadIncidentHistory(path string) {
 	incidentsMu.Unlock()
 }
 
+func reconcileRecoveredIncidents(pods []k8s.PodStatus) bool {
+	readyStorePods := 0
+	for _, pod := range pods {
+		if strings.HasPrefix(pod.Name, "demo-store") && pod.Ready {
+			readyStorePods++
+		}
+	}
+	if readyStorePods < 2 {
+		return false
+	}
+
+	changed := false
+	incidentsMu.Lock()
+	for i := range incidents {
+		incident := &incidents[i]
+		if incident.AutoHealed || strings.EqualFold(incident.Status, "Recovered") {
+			continue
+		}
+		targetReady := false
+		targetPresent := false
+		for _, pod := range pods {
+			if pod.Name == incident.TargetPod {
+				targetPresent = true
+				targetReady = pod.Ready
+				break
+			}
+		}
+		if targetPresent && !targetReady {
+			continue
+		}
+
+		incident.AutoHealed = true
+		incident.Status = "Recovered"
+		incident.Timeline = append(incident.Timeline,
+			"Live NovaStore service verified healthy",
+			"Incident history reconciled after verified recovery",
+		)
+		resolvedIncidents++
+		changed = true
+	}
+	incidentsMu.Unlock()
+	return changed
+}
+
 func saveIncidentHistory(path string) error {
 	incidentsMu.RLock()
 	payload, err := json.MarshalIndent(incidents, "", "  ")
@@ -121,6 +165,12 @@ func main() {
 		_ = json.NewEncoder(w).Encode(map[string]bool{"healthy": true})
 	})
 	mux.HandleFunc("/api/incidents", func(w http.ResponseWriter, r *http.Request) {
+		pods, _ := k8sClient.ListPods(r.Context(), "default")
+		if reconcileRecoveredIncidents(pods) {
+			if err := saveIncidentHistory("./data/incidents.json"); err != nil {
+				log.Printf("could not persist reconciled incident history: %v", err)
+			}
+		}
 		incidentsMu.RLock()
 		payload := append([]Incident(nil), incidents...)
 		stats := map[string]int{"total": totalIncidents, "resolved": resolvedIncidents}
@@ -172,6 +222,11 @@ func main() {
 
 		sendSnapshot := func() {
 			pods, _ := k8sClient.ListPods(r.Context(), "default")
+			if reconcileRecoveredIncidents(pods) {
+				if err := saveIncidentHistory("./data/incidents.json"); err != nil {
+					log.Printf("could not persist reconciled incident history: %v", err)
+				}
+			}
 			incidentsMu.RLock()
 			incCopy := append([]Incident(nil), incidents...)
 			statsCopy := map[string]int{
