@@ -205,11 +205,24 @@ async function simulateOutage(){
   const b=document.getElementById('chaos-btn');
   const original=b.textContent;
   b.textContent='Injecting outage…';
+  b.disabled=true;
+  b.setAttribute('aria-busy','true');
   const severity=document.getElementById('severity-select').value;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),25000);
   try{
-    await fetch('/api/chaos?severity='+encodeURIComponent(severity),{method:'POST'});
+    const response=await fetch('/api/chaos?severity='+encodeURIComponent(severity),{
+      method:'POST',
+      signal:controller.signal
+    });
+    if(!response.ok)throw new Error('Outage simulation failed');
+  }catch(error){
+    document.getElementById('stream-state').textContent=error.name==='AbortError'?'Outage request timed out':'Outage request failed';
   }finally{
+    clearTimeout(timeout);
     b.textContent=original;
+    b.disabled=false;
+    b.removeAttribute('aria-busy');
     reloadStoreWhenHealthy();
   }
 }
