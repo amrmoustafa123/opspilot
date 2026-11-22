@@ -36,6 +36,7 @@
     .service-map{margin:10px 14px 14px;padding:12px;border:1px solid #263240;border-radius:8px;background:#0d141c}    .service-map-title{display:flex;justify-content:space-between;margin-bottom:10px;color:#8291a1;font-size:10px;text-transform:uppercase;letter-spacing:.08em}.service-tree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.service-group{min-width:0}.service-node{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:38px;margin-bottom:6px;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#151e29;color:#cbd5e1;font-size:11px}.service-node:last-child{margin-bottom:0}.service-node span:last-child{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.12);flex:0 0 auto}.service-node.bad{border-color:#9f4456;background:#21151a}.service-node.bad span:last-child{background:#fb7185;box-shadow:0 0 0 3px rgba(251,113,133,.12)}
     .incident-progress{margin:8px 0;padding:7px 9px;border-radius:6px;background:#101720;color:#a9bac7;font-size:11px}.incident p{margin:4px 0}
     .ai-summary.simple{grid-template-columns:.8fr 1.35fr 1.35fr}
+    .ai-summary{display:none}
     ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#0b1016}::-webkit-scrollbar-thumb{background:#293746;border-radius:8px;border:2px solid #0b1016}::-webkit-scrollbar-thumb:hover{background:#354658}
     .topology-node{transition:border-color .35s ease,background .35s ease,box-shadow .35s ease,transform .35s ease,opacity .35s ease}
     .topology-node .node-status{transition:background .35s ease,box-shadow .35s ease,transform .35s ease}
@@ -166,8 +167,8 @@
       </div>
       <div class="toplinks">
         <div class="build-info" title="Running build information">
-          <span>Commit <strong id="build-commit">Loading</strong></span>
           <span>Uptime <strong id="build-uptime">—</strong></span>
+          <span>Commit <strong id="build-commit">Loading</strong></span>
           <span id="build-time" class="build-time">Built —</span>
         </div>
         <div class="live"><i></i><span id="stream-state">Telemetry connecting</span></div>
@@ -420,43 +421,20 @@ function renderIncidents(items,stats){
     const state=i.status|| (i.auto_healed?'RECOVERED':'REMEDIATION BLOCKED');
     const target=i.target_name||friendlyTarget(i.target_pod||'');
     const severity=i.severity||'';
-    const cause=String(d.root_cause||'AI is analyzing telemetry');
-    const reasoning=String(d.reasoning||'Reading pod logs and Kubernetes events');
-    const provider=String(d.provider||'AI pending');
-    const shortCause=cause.length>120?cause.slice(0,117)+'…':cause;
-    const shortReasoning=reasoning.length>160?reasoning.slice(0,157)+'…':reasoning;
-    const action=String(d.action||'pending');
-    const fixPlan=action==='restart_pod'
-      ?'Replace the failed copy, then verify it is healthy'
-      :action==='scale_up'
-        ?'Add a healthy copy, within the safe limit'
-        :action==='none'
-          ?'Keep observing; no automatic fix applied'
-          :'AI is preparing a safe fix';
-    const runbook=Array.isArray(i.runbooks)&&i.runbooks.length
-      ?String(i.runbooks[0].procedure)
-      :fixPlan;
-    const planText=runbook.length>100?runbook.slice(0,97)+'…':runbook;
+    const cause=String(d.root_cause||'Analyzing');
+    const shortCause=cause.length>55?cause.slice(0,52)+'…':cause;
     const recovered=Boolean(i.auto_healed)||/^recovered$/i.test(state);
     const investigating=/^triage in progress$/i.test(state);
-    const eventCount=Array.isArray(i.events)?i.events.length:0;
-    const evidence=i.pod_logs
-      ?`Read pod logs + ${eventCount} Kubernetes event${eventCount===1?'':'s'}`
-      :'Reading pod logs and Kubernetes events';
     const progress=recovered
-      ?'Repair AI recovered the component — service is healthy'
+      ?'Recovered'
       :investigating
-        ?(d.action?'Observer AI found the cause · Repair AI is applying a safe fix':'Observer AI is reading logs · finding the cause')
-        :'Remediation needs review';
+        ?(d.action?'Fix in progress':'AI analyzing')
+        :'Review needed';
     return `<article class="incident ${recovered?'healed':'open'}">
       <div class="incmeta"><strong>${esc(severity||'Outage')} · ${esc(recovered?'Recovered':state)}</strong><span>${esc(i.timestamp)}</span></div>
       <p><strong>${esc(target)}</strong> · ${esc(i.scenario||'NovaStore outage')}</p>
       <div class="incident-progress">${esc(progress)}</div>
-      <div class="ai-summary simple">
-        <div><small>Observer AI evidence</small><span>${esc(evidence)}</span><span class="ai-provider">${esc(provider)}</span></div>
-        <div><small>Observer AI analysis</small><span>${esc(shortReasoning)}</span></div>
-        <div><small>Repair AI fix plan</small><span>${esc(planText)}</span></div>
-      </div>
+      ${shortCause&&shortCause!=='Analyzing'?`<p><strong>RCA</strong> ${esc(shortCause)}</p>`:''}
     </article>`;
   }).join('');
 }
