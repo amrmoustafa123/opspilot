@@ -362,8 +362,8 @@ func main() {
 			if desired < 2 {
 				desired = 2
 			}
-			if desired > 5 {
-				desired = 5
+			if desired > 10 {
+				desired = 10
 			}
 			if err := k8sClient.ScaleDeployment(ctx, "default", "demo-store", desired); err == nil {
 				for i := 0; i < 20; i++ {
