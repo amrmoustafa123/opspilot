@@ -47,7 +47,6 @@ var (
 	incidents         []Incident
 	totalIncidents    int
 	resolvedIncidents int
-	chaosMu           sync.Mutex
 )
 
 var outageScenarios = []struct {
@@ -208,15 +207,6 @@ func main() {
 			http.Error(w, "POST only", http.StatusMethodNotAllowed)
 			return
 		}
-		if !chaosMu.TryLock() {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusConflict)
-			_ = json.NewEncoder(w).Encode(map[string]string{
-				"error": "An outage injection is already in progress",
-			})
-			return
-		}
-		defer chaosMu.Unlock()
 		start := time.Now()
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 		defer cancel()
@@ -362,7 +352,13 @@ func main() {
 			}
 			incidentsMu.Unlock()
 			podsBefore, _ := k8sClient.ListPods(ctx, "default")
-			desired := int32(len(targets) + 1)
+			storePodCount := int32(0)
+			for _, pod := range podsBefore {
+				if strings.HasPrefix(pod.Name, "demo-store") {
+					storePodCount++
+				}
+			}
+			desired := storePodCount + 1
 			if desired < 2 {
 				desired = 2
 			}

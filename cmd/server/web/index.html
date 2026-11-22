@@ -111,7 +111,7 @@
             <option value="catastrophic">Catastrophic: all shop copies fail</option>
           </select>
         </div>
-        <span>One outage can run at a time.</span>
+        <span>Multiple outages can run concurrently.</span>
       </section>
       <section class="metrics">
         <div class="metric"><small>Healthy shop copies</small><strong id="metric-pods">—</strong><span id="metric-pods-detail">live</span></div>
@@ -305,6 +305,17 @@ function renderIncidents(items,stats){
     return `<article class="incident ${i.auto_healed?'healed':'open'}"><div class="incmeta"><strong>${esc(i.id)} · ${esc(state.toUpperCase())}${severity}</strong><span>${esc(i.timestamp)}</span></div><p><strong>${esc(target)}</strong> · ${esc(i.scenario||'Outage drill')}</p>${steps}<p><strong>Cause:</strong> ${esc(shortCause)}</p><p><strong>${esc(d.action||'pending')}</strong> · ${i.mttr_ms?esc(i.mttr_ms)+' ms':'measuring'} · ${esc(d.provider||'pending')}</p></article>`;
   }).join('');
 }
+let previewHealth=null;
+let activeOutages=0;
+
+function updateStorePreview(isHealthy){
+  if(previewHealth===false && isHealthy){
+    const frame=document.getElementById('shop-preview');
+    frame.src='/store/?t='+Date.now();
+  }
+  previewHealth=isHealthy;
+}
+
 async function checkStore(){
   try{
     const [healthResponse, productsResponse]=await Promise.all([
@@ -321,9 +332,11 @@ async function checkStore(){
       health.database==='connected' &&
       products?.status==='healthy' &&
       Array.isArray(products.products);
+    updateStorePreview(isHealthy);
     setCustomerHealth(isHealthy);
     setStoreStatus(isHealthy);
   }catch(e){
+    updateStorePreview(false);
     setCustomerHealth(false);
     setStoreStatus(false);
   }
@@ -343,12 +356,10 @@ function showToast(message,type='busy'){
 }
 async function simulateOutage(){
   const b=document.getElementById('chaos-btn');
-  if(b.disabled)return;
   const severitySelect=document.getElementById('severity-select');
-  const original=b.textContent;
-  b.disabled=true;
-  severitySelect.disabled=true;
-  b.textContent='Injecting outage…';
+  const original='Simulate outage';
+  activeOutages++;
+  b.textContent=activeOutages===1?'Injecting outage…':'Injecting outages ('+activeOutages+')…';
   b.setAttribute('aria-busy','true');
   showToast('Outage injection started','busy');
   const severity=severitySelect.value;
@@ -359,10 +370,6 @@ async function simulateOutage(){
       method:'POST',
       signal:controller.signal
     });
-    if(response.status===409){
-      showToast('Another outage is already in progress','busy');
-      return;
-    }
     if(!response.ok){
       const message=await response.text();
       throw new Error(message||'Outage simulation failed');
@@ -374,28 +381,10 @@ async function simulateOutage(){
     showToast(message,'error');
   }finally{
     clearTimeout(timeout);
-    b.textContent=original;
-    b.disabled=false;
-    b.removeAttribute('aria-busy');
-    severitySelect.disabled=false;
-    await reloadStoreWhenHealthy();
+    activeOutages=Math.max(0,activeOutages-1);
+    b.textContent=activeOutages>0?(activeOutages===1?'Injecting outage…':'Injecting outages ('+activeOutages+')…'):original;
+    if(activeOutages===0)b.removeAttribute('aria-busy');
   }
-}
-async function reloadStoreWhenHealthy(){
-  const frame=document.getElementById('shop-preview');
-  for(let i=0;i<40;i++){
-    try{
-      const r=await fetch('/store/api/status',{cache:'no-store'});
-      if(r.ok){
-        await r.json();
-        frame.src='/store/?t='+Date.now();
-        checkStore();
-        return;
-      }
-    }catch(_){}
-    await new Promise(resolve=>setTimeout(resolve,250));
-  }
-  checkStore();
 }
 function connectSSE(){
   const es=new EventSource('/api/events');
@@ -410,7 +399,7 @@ function connectSSE(){
   };
   es.onerror=()=>document.getElementById('stream-state').textContent='Reconnecting';
 }
-connectSSE();checkStore();setInterval(checkStore,5000);
+connectSSE();checkStore();setInterval(checkStore,1000);
 </script>
 </body>
 </html>
