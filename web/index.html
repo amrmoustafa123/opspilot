@@ -85,10 +85,8 @@
               <div class="topology-column">
                 <div class="topology-node control good" id="node-control"><span class="node-icon">OP</span><span class="node-copy"><strong>OpsPilot</strong><small>AI control plane</small></span><span class="node-status"></span></div>
               </div>
-              <div class="topology-column middle">
-                <div class="topology-node store-a good" id="node-store-a"><span class="node-icon">A</span><span class="node-copy"><strong>Shop copy A</strong><small>Healthy</small></span><span class="node-status"></span></div>
-                <div class="route-label">Load-balanced service</div>
-                <div class="topology-node store-b good" id="node-store-b"><span class="node-icon">B</span><span class="node-copy"><strong>Shop copy B</strong><small>Healthy</small></span><span class="node-status"></span></div>
+              <div class="topology-column middle" id="store-topology">
+                <div class="route-label">Load-balanced service · loading pods</div>
               </div>
               <div class="topology-column">
                 <div class="topology-node customer good" id="node-user"><span class="node-icon">WC</span><span class="node-copy"><strong>Customer</strong><small>Storefront user</small></span><span class="node-status"></span></div>
@@ -126,36 +124,39 @@ function setNodeHealth(id,healthy,copy,subtitle){
 function setCustomerHealth(healthy){
   setNodeHealth('node-user',healthy,'WC','Customer');
 }
-function setStoreHealth(healthy){
-  setNodeHealth('node-store-a',healthy,'A','Shop copy A');
-  setNodeHealth('node-store-b',healthy,'B','Shop copy B');
-}
 function renderPods(pods){
   const list=Array.isArray(pods)?pods:[];
   const running=list.filter(p=>p.phase==='Running').length;
   const restarts=list.reduce((n,p)=>n+(Number(p.restarts)||0),0);
   const storePods=list.filter(p=>p.name && p.name.startsWith('demo-store'));
-  const runningStorePods=storePods.filter(p=>p.phase==='Running').length;
+  const runningStorePods=storePods.filter(p=>p.ready).length;
   document.getElementById('metric-pods').textContent=runningStorePods+' / '+storePods.length;
-  document.getElementById('metric-pods-detail').textContent=runningStorePods===storePods.length?'healthy':'degraded';
+  document.getElementById('metric-pods-detail').textContent=storePods.length>0 && runningStorePods===storePods.length?'healthy':'degraded';
   document.getElementById('metric-restarts').textContent=restarts;
   const el=document.getElementById('pod-table');
   el.innerHTML=list.length?list.map(p=>{
-    const cls=p.phase==='Running'?'running':p.phase==='Pending'?'pending':'failed';
+    const cls=p.ready?'running':p.phase==='Pending'?'pending':'failed';
     const friendly=p.display_name||p.name;
-    return `<tr><td><strong>${esc(friendly)}</strong></td><td><span class="badge ${cls}"><i></i>${esc(p.phase==='Running'?'Healthy':p.phase)}</span></td><td>${esc(p.restarts)}</td><td>${esc(podType(p.name)==='nova-store'?'NovaStore shop':podType(p.name)==='control-plane'?'OpsPilot control plane':'System')}</td></tr>`;
+    const state=p.ready?'Healthy':p.phase==='Running'?'Starting':p.phase||'Unknown';
+    const readiness=Number.isInteger(p.ready_containers)&&Number.isInteger(p.total_containers)&&p.total_containers>0?` · ${p.ready_containers}/${p.total_containers} ready`:'';
+    return `<tr><td><strong>${esc(friendly)}</strong></td><td><span class="badge ${cls}"><i></i>${esc(state)}${esc(readiness)}</span></td><td>${esc(p.restarts)}</td><td>${esc(podType(p.name)==='nova-store'?'NovaStore shop':podType(p.name)==='control-plane'?'OpsPilot control plane':'System')}</td></tr>`;
   }).join(''):'<tr><td colspan="4" style="color:#667480">No workloads observed</td></tr>';
   const controlPods=list.filter(p=>p.name && p.name.startsWith('opspilot'));
-  setNodeHealth('node-control',controlPods.some(p=>p.phase==='Running'),'OP','OpsPilot');
-  const storeA=document.getElementById('node-store-a');
-  const storeB=document.getElementById('node-store-b');
-  [storeA,storeB].forEach((node,index)=>{
-    const pod=storePods[index];
-    const healthy=pod && pod.phase==='Running';
-    const copy=index===0?'A':'B';
-    node.className='topology-node '+(index===0?'store-a':'store-b')+' '+(healthy?'good':'bad');
-    node.innerHTML=`<span class="node-icon">${copy}</span><span class="node-copy"><strong>Shop copy ${copy}</strong><small>${healthy?'Healthy':'Unavailable'}</small></span><span class="node-status"></span>`;
-  });
+  setNodeHealth('node-control',controlPods.some(p=>p.ready),'OP','OpsPilot');
+  const storeTopology=document.getElementById('store-topology');
+  const topology=document.getElementById('topology');
+  topology.style.height=storePods.length>2?(230+(storePods.length-2)*82)+'px':'230px';
+  if(storePods.length===0){
+    storeTopology.innerHTML='<div class="route-label">Load-balanced service · no store pods</div><div class="topology-node bad"><span class="node-copy"><strong>No storefront pods</strong><small>Unavailable</small></span><span class="node-status"></span></div>';
+  }else{
+    storeTopology.innerHTML=`<div class="route-label">Load-balanced service · ${runningStorePods}/${storePods.length} ready</div>`+storePods.map((pod,index)=>{
+      const healthy=pod.ready===true;
+      const copy=String.fromCharCode(65+index);
+      const readiness=Number.isInteger(pod.ready_containers)&&Number.isInteger(pod.total_containers)?`${pod.ready_containers}/${pod.total_containers} ready`:'Readiness unknown';
+      const state=healthy?'Healthy':pod.phase==='Running'?`Starting · ${readiness}`:(pod.phase||'Unavailable');
+      return `<div class="topology-node store-copy ${healthy?'good':'bad'}"><span class="node-icon">${copy}</span><span class="node-copy"><strong>${esc(pod.display_name||'Store pod '+copy)}</strong><small>${esc(state)}</small></span><span class="node-status"></span></div>`;
+    }).join('');
+  }
 }
 function renderIncidents(items,stats){
   const inc=Array.isArray(items)?items:[];
