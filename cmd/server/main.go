@@ -72,6 +72,13 @@ func loadIncidentHistory(path string) {
 		log.Printf("ignoring unreadable incident history: %s", path)
 		return
 	}
+	for i := range stored {
+		if stored[i].AutoHealed {
+			stored[i].Status = "Recovered"
+		} else if stored[i].Status == "" || strings.EqualFold(stored[i].Status, "Recovered") {
+			stored[i].Status = "Remediation blocked"
+		}
+	}
 	incidentsMu.Lock()
 	incidents = stored
 	totalIncidents = len(stored)
@@ -318,7 +325,7 @@ func main() {
 				runningNewPod := false
 				runningStorePods := 0
 				for _, pod := range pods {
-					if strings.HasPrefix(pod.Name, "demo-store") && pod.Phase == "Running" {
+					if strings.HasPrefix(pod.Name, "demo-store") && pod.Ready {
 						runningStorePods++
 						if pod.Name != target {
 							runningNewPod = true
@@ -380,20 +387,24 @@ func main() {
 		inc.Runbooks = runbooks
 		inc.AutoHealed = healed
 		inc.MTTRMs = time.Since(start).Milliseconds()
-		inc.Status = "Recovered"
-		inc.Timeline = append(inc.Timeline,
-			fmt.Sprintf("Remediation %s", map[bool]string{true: "completed", false: "blocked"}[healed]),
-			"Kubernetes recreated a replacement pod",
-		)
+		if healed {
+			inc.Status = "Recovered"
+			inc.Timeline = append(inc.Timeline,
+				"Remediation completed",
+				"Kubernetes replacement pod verified ready",
+			)
+		} else {
+			inc.Status = "Remediation blocked"
+			inc.Timeline = append(inc.Timeline,
+				"Remediation blocked",
+				"No replacement pod reached verified ready state",
+			)
+		}
 
 		incidentsMu.Lock()
 		found := false
 		for i := range incidents {
 			if incidents[i].ID == incID {
-				inc.Timeline = append(incidents[i].Timeline,
-					fmt.Sprintf("Remediation %s", map[bool]string{true: "completed", false: "blocked"}[healed]),
-					"Kubernetes recreated a replacement pod",
-				)
 				incidents[i] = inc
 				found = true
 				break

@@ -170,7 +170,7 @@ function renderIncidents(items,stats){
     const target=i.target_name||friendlyTarget(i.target_pod||'');
     const severity=i.severity?` · ${esc(i.severity)} severity`:'';
     const scenario=i.scenario?`<p><strong>Drill:</strong> ${esc(i.scenario)}</p>`:'';
-    const summary=i.auto_healed?'The shop stopped, OpsPilot identified it, replaced the failed copy, and confirmed the shop was usable again.':'OpsPilot identified the outage but stopped before applying an unsafe action.';
+    const summary=i.auto_healed?'The shop stopped, OpsPilot identified it, replaced the failed copy, and confirmed the shop was usable again.':'The outage was observed, but the remediation did not complete or its replacement pod did not reach verified readiness.';
     return `<article class="incident ${i.auto_healed?'healed':'open'}"><div class="incmeta"><strong>${esc(i.id)} · ${esc(state.toUpperCase())}${severity}</strong><span>${esc(i.timestamp)}</span></div><p><strong>What happened:</strong> ${esc(summary)}</p>${scenario}<p><strong>Shop copy:</strong> ${esc(target)}</p>${steps}<p><strong>Likely cause:</strong> ${esc(d.root_cause||'Analyzing live pod telemetry…')}</p><p><strong>Diagnosis mode:</strong> ${esc(d.provider||'pending')}</p><p><strong>Automatic action:</strong> ${esc(d.action||'pending')} · Recovery in ${i.mttr_ms?esc(i.mttr_ms)+' ms':'measuring'}</p></article>`;
   }).join('');
 }
