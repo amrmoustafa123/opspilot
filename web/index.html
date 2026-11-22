@@ -139,7 +139,7 @@ function renderPods(pods){
   document.getElementById('metric-pods-detail').textContent=storePods.length>0 && runningStorePods===storePods.length?'healthy':'degraded';
   document.getElementById('metric-restarts').textContent=restarts;
   const el=document.getElementById('pod-table');
-  el.innerHTML=list.length?list.map(p=>{
+  el.innerHTML=storePods.length?storePods.map(p=>{
     const cls=p.ready?'running':p.phase==='Pending'?'pending':'failed';
     const friendly=p.display_name||p.name;
     const state=p.ready?'Healthy':p.phase==='Running'?'Starting':p.phase||'Unknown';
