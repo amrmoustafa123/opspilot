@@ -210,8 +210,6 @@ async function simulateOutage(){
   const b=document.getElementById('chaos-btn');
   const original=b.textContent;
   b.textContent='Injecting outage…';
-  b.disabled=true;
-  b.setAttribute('aria-busy','true');
   const severity=document.getElementById('severity-select').value;
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),25000);
@@ -226,8 +224,6 @@ async function simulateOutage(){
   }finally{
     clearTimeout(timeout);
     b.textContent=original;
-    b.disabled=false;
-    b.removeAttribute('aria-busy');
     reloadStoreWhenHealthy();
   }
 }
