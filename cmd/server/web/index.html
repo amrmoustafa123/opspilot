@@ -66,9 +66,10 @@
     #workloads:fullscreen{width:100vw;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#090e14;padding:24px}
     #workloads:fullscreen .topology{flex:1;min-height:0;grid-template-columns:minmax(140px,.7fr) minmax(0,2fr) minmax(140px,.7fr);padding:30px clamp(12px,2.5vw,26px) 18px}
     #workloads:fullscreen .topology-node{min-height:clamp(120px,30vh,190px)}
-    #workloads:fullscreen .store-column{height:fit-content;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));min-height:0;align-self:center;align-content:center}
+    #workloads:fullscreen .topology-node.store-copy{height:168px;min-height:168px}
+    #workloads:fullscreen .store-column{height:fit-content;grid-template-columns:repeat(var(--store-columns,3),minmax(0,1fr));min-height:0;align-self:center;align-content:center}
     #workloads:fullscreen .table{display:none}
-    .topology-column.store-column{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));align-content:start;gap:10px}
+    .topology-column.store-column{display:grid;grid-template-columns:repeat(var(--store-columns,3),minmax(0,1fr));align-content:start;gap:10px}
     .topology-column.store-column .route-label{grid-column:1/-1}
     .topology-node.control,.topology-node.customer{width:min(150px,100%);aspect-ratio:1/1.12;min-height:168px;margin:auto;flex-direction:column;justify-content:center;text-align:center;gap:8px}
     .topology-node.control .node-icon,.topology-node.customer .node-icon{width:52px;height:52px;border-radius:10px;font-size:16px}
@@ -233,11 +234,9 @@ function renderPods(pods){
   setNodeHealth('node-control',controlPods.some(p=>p.ready),'GO','OpsPilot','Go control plane');
   const storeTopology=document.getElementById('store-topology');
   const topology=document.getElementById('topology');
-  const workloadHeight=storePods.length>0
-    ?44+18+(storePods.length*70)+Math.max(0,storePods.length-1)*12
-    :230;
   topology.style.height='auto';
-  storeTopology.style.minHeight=Math.max(186,workloadHeight)+'px';
+  storeTopology.style.setProperty('--store-columns',Math.max(1,Math.min(3,storePods.length||1)));
+  storeTopology.style.minHeight='186px';
   let routeLabel=storeTopology.querySelector('.route-label');
   if(!routeLabel){
     routeLabel=document.createElement('div');
