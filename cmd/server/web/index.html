@@ -514,10 +514,9 @@ async function loadBuildInfo(){
 }
 
 function updateStorePreview(isHealthy){
-  if(previewHealth!==isHealthy){
-    const frame=document.getElementById('shop-preview');
-    frame.src='/store/?t='+Date.now();
-  }
+  const frame=document.getElementById('shop-preview');
+  const target=isHealthy?'/store/':'/api/store-preview';
+  frame.src=target+'?t='+Date.now();
   previewHealth=isHealthy;
 }
 
@@ -618,7 +617,7 @@ function connectSSE(){
   };
   es.onerror=()=>document.getElementById('stream-state').textContent='Reconnecting';
 }
-connectSSE();loadBuildInfo();checkStore();setInterval(checkStore,4000);
+connectSSE();loadBuildInfo();checkStore();setInterval(checkStore,1000);
 setInterval(()=>{
   buildUptimeSeconds++;
   document.getElementById('build-uptime').textContent=formatUptime(buildUptimeSeconds);
