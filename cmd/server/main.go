@@ -47,6 +47,8 @@ var (
 	incidents         []Incident
 	totalIncidents    int
 	resolvedIncidents int
+	buildCommit       = "dev"
+	buildTime         = "unknown"
 )
 
 var outageScenarios = []struct {
@@ -163,6 +165,13 @@ func main() {
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]bool{"healthy": true})
+	})
+	mux.HandleFunc("/api/build", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"commit":     buildCommit,
+			"build_time": buildTime,
+		})
 	})
 	mux.HandleFunc("/api/incidents", func(w http.ResponseWriter, r *http.Request) {
 		pods, _ := k8sClient.ListPods(r.Context(), "default")
