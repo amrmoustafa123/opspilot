@@ -17,6 +17,9 @@ type Diagnosis struct {
 	Action    string `json:"action"` // Guardrailed: "restart_pod" | "scale_up" | "none"
 	Reasoning string `json:"reasoning"`
 	Provider  string `json:"provider"`
+	What      string `json:"what_happened"`
+	Broke     string `json:"what_broke"`
+	Fix       string `json:"fix_taken"`
 }
 
 type Runbook struct {
@@ -72,15 +75,35 @@ func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
 		}
 	}
 	if apiKey == "" {
+		for _, envPath := range []string{"internal/ai/.env", ".env"} {
+			if content, err := os.ReadFile(envPath); err == nil {
+				for _, line := range strings.Split(string(content), "\n") {
+					line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "export "))
+					key, value, ok := strings.Cut(line, "=")
+					if ok && (strings.TrimSpace(key) == "GEMINI_API_KEY" || strings.TrimSpace(key) == "gemini_key") {
+						apiKey = strings.Trim(strings.TrimSpace(value), `"'`)
+						break
+					}
+				}
+			}
+			if apiKey != "" {
+				break
+			}
+		}
+	}
+	if apiKey == "" {
 		return Diagnosis{
-			RootCause: "Simulated OOM / HTTP 503 worker stall detected in target pod",
+			RootCause: "The NovaStore checkout worker stopped unexpectedly.",
 			Action:    "restart_pod",
-			Reasoning: "Memory saturation crossed 92% threshold; safe pod recycle restores healthy readiness probe.",
+			Reasoning: "A fresh container gives the checkout service a clean process and restores readiness.",
 			Provider:  "deterministic-fallback",
+			What:      "The test deliberately stopped a NovaStore shop copy while checkout traffic was active.",
+			Broke:     "The affected shop copy stopped responding, so customers could receive an unavailable-page response or an HTTP 503 error.",
+			Fix:       "OpsPilot restarted the affected copy, and Kubernetes started a fresh healthy copy.",
 		}
 	}
 
-	prompt := fmt.Sprintf(`You are an autonomous SRE agent. Analyze this Kubernetes telemetry and respond ONLY with valid JSON matching {"root_cause":"...","action":"restart_pod|scale_up|none","reasoning":"..."}. Telemetry: %s`, telemetry)
+	prompt := fmt.Sprintf(`You are an autonomous SRE agent writing for a non-technical operations audience. Analyze this Kubernetes telemetry and respond ONLY with valid JSON matching {"root_cause":"...","what_happened":"...","what_broke":"...","fix_taken":"...","action":"restart_pod|scale_up|none","reasoning":"..."}. Explain what happened, which customer-facing service broke, and what the system should do to fix it. Do not use unexplained acronyms. Do not claim a fix was completed unless the telemetry says recovery occurred. Telemetry: %s`, telemetry)
 
 	body, _ := json.Marshal(map[string]any{
 		"contents": []map[string]any{
@@ -124,6 +147,16 @@ func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
 		return Diagnosis{RootCause: "Gemini returned no diagnosis", Action: "none", Reasoning: "Missing root_cause in structured response", Provider: "gemini-error"}
 	}
 	diag.Provider = "gemini-2.5-flash"
+
+	if strings.TrimSpace(diag.What) == "" {
+		diag.What = "The NovaStore checkout worker stopped during the active outage test."
+	}
+	if strings.TrimSpace(diag.Broke) == "" {
+		diag.Broke = "The affected shop copy stopped responding, so customers could not complete checkout until the copy was replaced."
+	}
+	if strings.TrimSpace(diag.Fix) == "" {
+		diag.Fix = "OpsPilot is preparing a guarded Kubernetes recovery action."
+	}
 
 	// Deterministic Safety Guardrail: enforce strict allowlist of permitted actions
 	switch diag.Action {

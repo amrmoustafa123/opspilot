@@ -36,6 +36,7 @@
     .chaos-toggle{display:flex;align-items:center;gap:7px;color:#cbd5e1;font-size:11px;white-space:nowrap}.chaos-toggle input{accent-color:#fb7185}
     .service-map{margin:10px 14px 14px;padding:12px;border:1px solid #263240;border-radius:8px;background:#0d141c}    .service-map-title{display:flex;justify-content:space-between;margin-bottom:10px;color:#8291a1;font-size:10px;text-transform:uppercase;letter-spacing:.08em}.service-tree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.service-group{min-width:0}.service-node{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:38px;margin-bottom:6px;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#151e29;color:#cbd5e1;font-size:11px}.service-node:last-child{margin-bottom:0}.service-node span:last-child{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.12);flex:0 0 auto}.service-node.bad{border-color:#9f4456;background:#21151a}.service-node.bad span:last-child{background:#fb7185;box-shadow:0 0 0 3px rgba(251,113,133,.12)}
     .incident-progress{margin:8px 0;padding:7px 9px;border-radius:6px;background:#101720;color:#a9bac7;font-size:11px}.incident p{margin:4px 0}
+    .incident-summary{display:grid;gap:6px;margin-top:8px}.incident-summary p{margin:0!important;padding:7px 9px;border:1px solid #263240;border-radius:6px;background:#101720;line-height:1.45;overflow-wrap:anywhere}.incident-summary strong{color:#dbe7f4}
     .ai-summary.simple{grid-template-columns:.8fr 1.35fr 1.35fr}
     .ai-summary{display:none}
     @media (min-width:761px){
@@ -485,10 +486,28 @@ function renderIncidents(items,stats){
     const state=i.status|| (i.auto_healed?'RECOVERED':'REMEDIATION BLOCKED');
     const target=i.target_name||friendlyTarget(i.target_pod||'');
     const severity=i.severity||'';
-    const cause=String(d.root_cause||'Analyzing');
-    const shortCause=cause.length>55?cause.slice(0,52)+'…':cause;
+    const rawCause=String(d.root_cause||d.what_broke||'');
+    const legacyOOM=/oom|503|worker stall/i.test(rawCause);
+    const cause=legacyOOM
+      ?'The checkout worker ran out of usable memory (out of memory, or OOM) and stopped responding.'
+      :String(d.what_broke||rawCause||'The incident is still being analyzed.');
     const recovered=Boolean(i.auto_healed)||/^recovered$/i.test(state);
     const investigating=/^triage in progress$/i.test(state);
+    const what=String(d.what_happened||(legacyOOM?'The demonstration intentionally stopped the NovaStore checkout worker. Customers could no longer reach that shop copy.':i.scenario||'A NovaStore outage test affected the storefront.'));
+    const broke=String(d.what_broke||cause);
+    let fix=String(d.fix_taken||'');
+    if(recovered){
+      fix=d.action==='scale_up'
+        ?'OpsPilot added another healthy NovaStore copy and Kubernetes returned checkout traffic to ready copies.'
+        :'OpsPilot restarted the affected NovaStore copy and Kubernetes replaced it with a fresh healthy copy.';
+    }
+    if(!recovered&&!fix)fix='AI analysis is complete, but a guarded recovery has not yet restored a verified healthy copy.';
+    const provider=d.provider?String(d.provider):'';
+    const providerLabel=provider==='deterministic-fallback'
+      ?'Built-in fallback analysis'
+      :provider.startsWith('gemini')
+        ?'Gemini analysis'
+        :'';
     const progress=recovered
       ?'Recovered'
       :investigating
@@ -498,7 +517,12 @@ function renderIncidents(items,stats){
       <div class="incmeta"><strong>${esc(severity||'Outage')} · ${esc(recovered?'Recovered':state)}</strong><span>${esc(i.timestamp)}</span></div>
       <p><strong>${esc(target)}</strong> · ${esc(i.scenario||'NovaStore outage')}</p>
       <div class="incident-progress">${esc(progress)}</div>
-      ${shortCause&&shortCause!=='Analyzing'?`<p><strong>RCA</strong> ${esc(shortCause)}</p>`:''}
+      ${providerLabel?`<p><strong>Analysis</strong> ${esc(providerLabel)}</p>`:''}
+      <div class="incident-summary">
+        <p><strong>What happened</strong><br>${esc(what)}</p>
+        <p><strong>What broke</strong><br>${esc(broke)}</p>
+        <p><strong>${recovered?'How it was fixed':'Fix status'}</strong><br>${esc(fix)}</p>
+      </div>
     </article>`;
   }).join('');
 }

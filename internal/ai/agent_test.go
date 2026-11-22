@@ -9,6 +9,16 @@ import (
 func TestAnalyzeIncidentUsesFallbackWithoutKey(t *testing.T) {
 	t.Setenv("GEMINI_API_KEY", "")
 	t.Setenv("GEMINI_API_KEY_FILE", "")
+	originalDir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chdir(originalDir)
+	})
 
 	diagnosis := AnalyzeIncident(context.Background(), "NovaStore pod exited")
 
