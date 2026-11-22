@@ -2327,6 +2327,19 @@
       transition: border-color .35s ease, background .35s ease, box-shadow .35s ease, transform .35s ease, opacity .35s ease
     }
 
+    .topology-node.draggable {
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      z-index: 3
+    }
+
+    .topology-node.dragging {
+      cursor: grabbing;
+      z-index: 20;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, .42)
+    }
+
     .topology-node .node-status {
       transition: background .35s ease, box-shadow .35s ease, transform .35s ease
     }
@@ -2460,6 +2473,23 @@
     .topology-column {
       position: relative;
       z-index: 2
+    }
+
+    #topology {
+      cursor: grab;
+      touch-action: none
+    }
+
+    #topology.panning {
+      cursor: grabbing
+    }
+
+    #topology .topology-column {
+      transition: translate .12s ease
+    }
+
+    #topology.panning .topology-column {
+      transition: none
     }
 
     .topology-column.control-column:before,
@@ -3407,6 +3437,152 @@
       if (name) name.textContent = subtitle;
       if (status) status.textContent = (healthy ? 'Healthy' : 'Unavailable') + (serviceType ? ' · ' + serviceType : '');
     }
+    const topologyNodePositions = new Map();
+    const topologyPositionKey = 'opspilot-topology-node-positions';
+    const topologyPanKey = 'opspilot-topology-pan';
+    let topologyPan = { x: 0, y: 0 };
+    try {
+      for (const [key, value] of Object.entries(JSON.parse(sessionStorage.getItem(topologyPositionKey) || '{}'))) {
+        if (Number.isFinite(value.x) && Number.isFinite(value.y)) topologyNodePositions.set(key, value);
+      }
+    } catch (_) {}
+    try {
+      const savedPan = JSON.parse(sessionStorage.getItem(topologyPanKey) || '{}');
+      if (Number.isFinite(savedPan.x) && Number.isFinite(savedPan.y)) topologyPan = savedPan;
+    } catch (_) {}
+
+    function saveTopologyNodePositions() {
+      try {
+        sessionStorage.setItem(topologyPositionKey, JSON.stringify(Object.fromEntries(topologyNodePositions)));
+      } catch (_) {}
+    }
+
+    function applyTopologyPan() {
+      document.querySelectorAll('#topology .topology-column').forEach(column => {
+        column.style.translate = `${topologyPan.x}px ${topologyPan.y}px`;
+      });
+    }
+
+    function saveTopologyPan() {
+      try {
+        sessionStorage.setItem(topologyPanKey, JSON.stringify(topologyPan));
+      } catch (_) {}
+    }
+
+    function setupTopologyPanning() {
+      const topology = document.getElementById('topology');
+      if (!topology || topology.dataset.panReady === 'true') return;
+      topology.dataset.panReady = 'true';
+      applyTopologyPan();
+
+      topology.addEventListener('pointerdown', event => {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        if (event.target.closest('.topology-node, button, a, input, select')) return;
+
+        const rect = topology.getBoundingClientRect();
+        const start = { ...topologyPan };
+        topology.setPointerCapture(event.pointerId);
+        topology.classList.add('panning');
+        const initialX = event.clientX;
+        const initialY = event.clientY;
+
+        const move = moveEvent => {
+          let x = start.x + moveEvent.clientX - initialX;
+          let y = start.y + moveEvent.clientY - initialY;
+          x = Math.max(-rect.width * .45, Math.min(rect.width * .45, x));
+          y = Math.max(-rect.height * .45, Math.min(rect.height * .45, y));
+          topologyPan = { x, y };
+          applyTopologyPan();
+          requestAnimationFrame(updateArchitectureLinks);
+        };
+
+        const stop = stopEvent => {
+          topology.classList.remove('panning');
+          if (topology.hasPointerCapture(stopEvent.pointerId)) topology.releasePointerCapture(stopEvent.pointerId);
+          topology.removeEventListener('pointermove', move);
+          topology.removeEventListener('pointerup', stop);
+          topology.removeEventListener('pointercancel', stop);
+          saveTopologyPan();
+        };
+
+        topology.addEventListener('pointermove', move);
+        topology.addEventListener('pointerup', stop);
+        topology.addEventListener('pointercancel', stop);
+      });
+
+      topology.addEventListener('dblclick', event => {
+        if (event.target.closest('.topology-node, button, a, input, select')) return;
+        topologyPan = { x: 0, y: 0 };
+        applyTopologyPan();
+        saveTopologyPan();
+        requestAnimationFrame(updateArchitectureLinks);
+      });
+    }
+
+    function applyTopologyNodePosition(node) {
+      const key = node.dataset.podName || node.id;
+      if (!key) return;
+      const position = topologyNodePositions.get(key);
+      if (position) node.style.translate = `${position.x}px ${position.y}px`;
+      else node.style.translate = '';
+    }
+
+    function setupTopologyDragging(node) {
+      if (!node || node.dataset.draggableReady === 'true') return;
+      node.dataset.draggableReady = 'true';
+      node.classList.add('draggable');
+
+      node.addEventListener('pointerdown', event => {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        const topology = document.getElementById('topology');
+        if (!topology) return;
+
+        const topologyRect = topology.getBoundingClientRect();
+        const nodeRect = node.getBoundingClientRect();
+        const key = node.dataset.podName || node.id;
+        const start = topologyNodePositions.get(key) || { x: 0, y: 0 };
+        node.setPointerCapture(event.pointerId);
+        node.classList.add('dragging');
+
+        const initialX = event.clientX;
+        const initialY = event.clientY;
+
+        const move = moveEvent => {
+          let x = start.x + moveEvent.clientX - initialX;
+          let y = start.y + moveEvent.clientY - initialY;
+          const baseLeft = nodeRect.left - topologyRect.left - start.x;
+          const baseTop = nodeRect.top - topologyRect.top - start.y;
+          x = Math.max(-baseLeft, Math.min(topologyRect.width - baseLeft - nodeRect.width, x));
+          y = Math.max(-baseTop, Math.min(topologyRect.height - baseTop - nodeRect.height, y));
+          topologyNodePositions.set(key, { x, y });
+          node.style.translate = `${x}px ${y}px`;
+          requestAnimationFrame(updateArchitectureLinks);
+        };
+
+        const stop = stopEvent => {
+          node.classList.remove('dragging');
+          if (node.hasPointerCapture(stopEvent.pointerId)) node.releasePointerCapture(stopEvent.pointerId);
+          node.removeEventListener('pointermove', move);
+          node.removeEventListener('pointerup', stop);
+          node.removeEventListener('pointercancel', stop);
+          saveTopologyNodePositions();
+        };
+
+        node.addEventListener('pointermove', move);
+        node.addEventListener('pointerup', stop);
+        node.addEventListener('pointercancel', stop);
+      });
+
+      node.addEventListener('dblclick', () => {
+        const key = node.dataset.podName || node.id;
+        topologyNodePositions.delete(key);
+        node.style.translate = '';
+        saveTopologyNodePositions();
+        requestAnimationFrame(updateArchitectureLinks);
+      });
+      applyTopologyNodePosition(node);
+    }
+
     async function toggleTopologyFullscreen() {
       const panel = document.getElementById('workloads');
       if (!panel) return;
@@ -3440,7 +3616,18 @@
 
       const box = topology.getBoundingClientRect();
       const controlBox = control.getBoundingClientRect();
-      const storeBox = store.getBoundingClientRect();
+      const storeNodes = [...topology.querySelectorAll('.store-copy')];
+      const visibleStoreBoxes = storeNodes.map(node => node.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0);
+      const storeBox = visibleStoreBoxes.length
+        ? {
+          left: Math.min(...visibleStoreBoxes.map(rect => rect.left)),
+          right: Math.max(...visibleStoreBoxes.map(rect => rect.right)),
+          top: Math.min(...visibleStoreBoxes.map(rect => rect.top)),
+          bottom: Math.max(...visibleStoreBoxes.map(rect => rect.bottom)),
+          width: 0,
+          height: 0
+        }
+        : store.getBoundingClientRect();
       const customerBox = customer.getBoundingClientRect();
       svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
 
@@ -3612,6 +3799,7 @@
           storeTopology.appendChild(node);
           setTimeout(() => node.classList.remove('entering'), 550);
         }
+        setupTopologyDragging(node);
         const oldState = node.classList.contains('bad') ? 'bad' : node.classList.contains('good') ? 'good' : '';
         const nextState = healthy ? 'good' : 'bad';
         node.classList.remove('good', 'bad', 'status-changed');
@@ -4061,6 +4249,10 @@
       const topology = document.getElementById('topology');
       if (topology) topologyObserver.observe(topology);
     }
+    setupTopologyDragging(document.getElementById('node-control'));
+    setupTopologyDragging(document.getElementById('node-user'));
+    document.querySelectorAll('#store-topology .store-copy').forEach(setupTopologyDragging);
+    setupTopologyPanning();
     requestAnimationFrame(updateArchitectureLinks);
   </script>
 </body>
