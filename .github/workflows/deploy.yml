@@ -16,5 +16,5 @@ jobs:
           sudo k3s kubectl apply -f k8s/redirect.yaml
           sudo k3s kubectl rollout restart deployment/opspilot
           sudo k3s kubectl rollout restart deployment/demo-store
-          sudo k3s kubectl rollout status deployment/opspilot --timeout=60s
-          sudo k3s kubectl rollout status deployment/demo-store --timeout=60s
+          sudo k3s kubectl rollout status deployment/opspilot --timeout=120s
+          sudo k3s kubectl rollout status deployment/demo-store --timeout=120s
