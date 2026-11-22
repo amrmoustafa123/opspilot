@@ -23,7 +23,8 @@
     body{background:radial-gradient(circle at top right,#111827 0,#090e14 38%,#080c12 100%);font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
     .shell{display:block;width:100%}
     aside{display:none}
-    .topbar{height:64px;background:rgba(17,24,33,.92);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}.brand-title{display:flex;align-items:center;gap:9px}.brand-title img{width:38px;height:38px;object-fit:contain}.title{color:#f8fafc}.live{color:#86efac}.live i{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.12)}.toplinks a,.outage{height:36px;border-radius:8px;border-color:var(--border);background:#151e29;color:#d8e2ec;box-shadow:0 1px 2px rgba(0,0,0,.22)}.toplinks a:hover,.outage:hover{border-color:#3b4a5b;background:#1a2634}.outage{border-color:rgba(251,113,133,.35);color:#fda4af}
+    .topbar{height:64px;background:rgba(17,24,33,.92);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}.brand-title{display:flex;align-items:center;gap:9px}.brand-title img{width:38px;height:38px;object-fit:contain}.title{color:#f8fafc}.live{color:#86efac}.live i{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.12)}    .toplinks a,.outage{height:36px;border-radius:8px;border-color:var(--border);background:#151e29;color:#d8e2ec;box-shadow:0 1px 2px rgba(0,0,0,.22)}.toplinks a:hover,.outage:hover{border-color:#3b4a5b;background:#1a2634}.outage{border-color:rgba(251,113,133,.35);color:#fda4af}
+    .try-demo-controls .outage{min-width:128px;justify-content:center;border:1px solid #fb7185;background:#be123c;color:#fff1f2;font-weight:800;box-shadow:0 0 0 3px rgba(251,113,133,.12),0 8px 20px rgba(190,18,60,.28);transition:border-color .18s ease,background .18s ease,box-shadow .18s ease,transform .18s ease}.try-demo-controls .outage:hover{border-color:#fecdd3;background:#e11d48;box-shadow:0 0 0 4px rgba(251,113,133,.18),0 10px 24px rgba(225,29,72,.36);transform:translateY(-1px)}.try-demo-controls .outage:active{transform:translateY(0)}.try-demo-controls .outage:disabled{background:#7f1d1d;border-color:#9f4456;box-shadow:none;color:#fecaca}
     .build-info{color:#8291a1}.build-info strong{color:#cbd5e1}
     .content{padding:20px}.metric,.guide-step,.severity-bar,.panel{background:var(--surface);border-color:var(--border);border-radius:10px}.metric{background:linear-gradient(145deg,#151e29,#111821);padding:16px 18px}.metric small{color:var(--muted);font-size:12px}.metric strong{color:#f8fafc;font-size:26px}.metric span{color:#86efac}.guide-step{padding:14px 16px}.guide-step strong{color:#dce6f1}.guide-step p{color:#94a3b3}.guide-step b{background:#172538;color:#93c5fd}
     .severity-bar{padding:12px}.severity-bar label{color:#cbd5e1}.severity-bar select{background:#0d141c;border-color:#344254;color:#dbe7f4}.severity-bar select:focus{border-color:#60a5fa;outline-color:rgba(96,165,250,.22)}.severity-bar option{background:#111821;color:#dbe7f4}.severity-bar span{color:#7f8f9f}
@@ -36,8 +37,11 @@
     .chaos-toggle{display:flex;align-items:center;gap:7px;color:#cbd5e1;font-size:11px;white-space:nowrap}.chaos-toggle input{accent-color:#fb7185}
     .service-map{margin:10px 14px 14px;padding:12px;border:1px solid #263240;border-radius:8px;background:#0d141c}    .service-map-title{display:flex;justify-content:space-between;margin-bottom:10px;color:#8291a1;font-size:10px;text-transform:uppercase;letter-spacing:.08em}.service-tree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.service-group{min-width:0}.service-node{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:38px;margin-bottom:6px;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#151e29;color:#cbd5e1;font-size:11px}.service-node:last-child{margin-bottom:0}.service-node span:last-child{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.12);flex:0 0 auto}.service-node.bad{border-color:#9f4456;background:#21151a}.service-node.bad span:last-child{background:#fb7185;box-shadow:0 0 0 3px rgba(251,113,133,.12)}
     .incident-progress{margin:8px 0;padding:7px 9px;border-radius:6px;background:#101720;color:#a9bac7;font-size:11px}.incident p{margin:4px 0}
-    .incident-summary{display:grid;gap:6px;margin-top:8px}.incident-summary p{margin:0!important;padding:7px 9px;border:1px solid #263240;border-radius:6px;background:#101720;line-height:1.45;overflow-wrap:anywhere}.incident-summary strong{color:#dbe7f4}
-    .incident-evidence{display:grid;gap:6px;margin-top:8px}.incident-evidence details{border:1px solid #263240;border-radius:6px;background:#101720;overflow:hidden}.incident-evidence summary{cursor:pointer;padding:8px 9px;color:#dbe7f4;font-size:11px;font-weight:700}.incident-evidence pre{margin:0;padding:9px;border-top:1px solid #263240;white-space:pre-wrap;overflow-wrap:anywhere;color:#a9bac7;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;line-height:1.5}.ai-timeline{margin:0;padding:8px 9px 8px 24px;color:#a9bac7;font-size:11px;line-height:1.5}.ai-timeline li{margin:3px 0}
+    .incident{padding:8px 10px;margin-bottom:6px}.incmeta{align-items:center;margin-bottom:5px}.incmeta strong{display:flex;align-items:center;gap:7px}.incident-number{display:inline-grid;place-items:center;width:24px;height:24px;border:1px solid #60a5fa;border-radius:50%;background:#172538;color:#93c5fd;font-size:10px;font-weight:800;flex:0 0 auto}.incident > p{margin:3px 0!important}
+    .incident-progress{margin:5px 0;padding:5px 7px;font-size:10px}
+    .incident-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:5px}.incident-summary p{padding:6px 8px;line-height:1.35;font-size:11px}.incident-summary strong{display:block;margin-bottom:2px}.incident-summary .summary-happened{border-left:3px solid #60a5fa}.incident-summary .summary-broke{border-left:3px solid #fb7185}.incident-summary .summary-fixed{border-left:3px solid #34d399}.incident-summary .summary-happened strong{color:#93c5fd}.incident-summary .summary-broke strong{color:#fecdd3}.incident-summary .summary-fixed strong{color:#86efac}
+    .incident-evidence{display:grid;gap:4px;margin-top:5px}.incident-evidence details{border-color:#263240}.incident-evidence summary{padding:6px 8px;font-size:10px}.incident-evidence pre{padding:7px;font-size:10px}
+    .ai-timeline{counter-reset:timeline;position:relative;margin:0;padding:8px 8px 8px 34px;list-style:none;font-size:10px}.ai-timeline:before{content:"";position:absolute;left:16px;top:17px;bottom:17px;width:2px;border-radius:2px;background:#35536b}.ai-timeline li{counter-increment:timeline;position:relative;margin:5px 0;line-height:18px}.ai-timeline li:before{content:counter(timeline);position:absolute;left:-26px;top:0;display:inline-grid;place-items:center;width:18px;height:18px;border:2px solid #93c5fd;border-radius:50%;background:#172538;color:#dbeafe;font-size:9px;font-weight:800;box-shadow:0 0 0 3px #101720}
     .ai-summary.simple{grid-template-columns:.8fr 1.35fr 1.35fr}
     .ai-summary{display:none}
     @media (min-width:761px){
@@ -166,6 +170,7 @@
       .shopbar strong{font-size:12px}
       .incidents{padding:8px}
       .incident{padding:9px 10px}
+      .incident-summary{grid-template-columns:1fr}
       .ai-summary{grid-template-columns:1fr;gap:5px}
       .ai-summary.simple{grid-template-columns:1fr}
       .incmeta{gap:8px}
@@ -222,7 +227,7 @@
             <option value="catastrophic">Large — all copies fail</option>
           </select>
           <label class="chaos-toggle"><input id="auto-chaos" type="checkbox"> AI chaos</label>
-          <button class="outage" id="chaos-btn" onclick="simulateOutage()">Simulate outage</button>
+          <button class="outage" id="chaos-btn" onclick="simulateOutage()">Trigger outage</button>
         </div>
       </section>
       <section class="metrics">
@@ -281,7 +286,7 @@
         </div>
         <div class="panel" id="incidents">
           <div class="panelhead"><h2>Incident activity</h2><span>Newest first</span></div>
-          <div class="incidents" id="incident-list"><div class="empty">No incidents recorded.<br>Run an outage simulation to begin.</div></div>
+          <div class="incidents" id="incident-list"><div class="empty">No incidents recorded.<br>Trigger an outage to begin.</div></div>
         </div>
       </section>
     </div>
@@ -484,7 +489,16 @@ function renderIncidents(items,stats){
   if(inc.length)document.getElementById('metric-mttr').textContent=(inc[0].mttr_ms/1000).toFixed(2)+' s';
   const el=document.getElementById('incident-list');
   if(!inc.length)return;
-  el.innerHTML=inc.map(i=>{
+  const openSections=new Map();
+  el.querySelectorAll('.incident').forEach(article=>{
+    const key=article.dataset.incidentKey;
+    const open=[];
+    article.querySelectorAll('details').forEach(details=>{
+      open.push([details.querySelector('summary')?.textContent||'',details.open]);
+    });
+    openSections.set(key,open);
+  });
+  el.innerHTML=inc.map((i,index)=>{
     const d=i.diagnosis||{};
     const state=i.status|| (i.auto_healed?'RECOVERED':'REMEDIATION BLOCKED');
     const target=i.target_name||friendlyTarget(i.target_pod||'');
@@ -531,24 +545,34 @@ function renderIncidents(items,stats){
       :investigating
         ?(d.action?'Fix in progress':'AI analyzing')
         :'Review needed';
-    return `<article class="incident ${recovered?'healed':'open'}">
-      <div class="incmeta"><strong>${esc(severity||'Outage')} · ${esc(recovered?'Recovered':state)}</strong><span>${esc(i.timestamp)}</span></div>
+    const incidentKey=`${i.timestamp||''}|${target}|${i.scenario||''}`;
+    return `<article class="incident ${recovered?'healed':'open'}" data-incident-key="${esc(incidentKey)}">
+      <div class="incmeta"><strong><span class="incident-number">${String(index+1).padStart(2,'0')}</span>${esc(severity||'Outage')} · ${esc(recovered?'Recovered':state)}</strong><span>${esc(i.timestamp)}</span></div>
       <p><strong>${esc(target)}</strong> · ${esc(i.scenario||'NovaStore outage')}</p>
       <div class="incident-progress">${esc(progress)}</div>
       ${providerLabel?`<p><strong>Analysis</strong> ${esc(providerLabel)}</p>`:''}
       <div class="incident-summary">
-        <p><strong>What happened</strong><br>${esc(what)}</p>
-        <p><strong>What broke</strong><br>${esc(broke)}</p>
-        <p><strong>${recovered?'How it was fixed':'Fix status'}</strong><br>${esc(fix)}</p>
+        <p class="summary-happened"><strong>What happened</strong>${esc(what)}</p>
+        <p class="summary-broke"><strong>What broke</strong>${esc(broke)}</p>
+        <p class="summary-fixed"><strong>${recovered?'How it was fixed':'Fix status'}</strong>${esc(fix)}</p>
       </div>
       <div class="incident-evidence">
-        ${timeline.length?`<details open><summary>AI activity timeline</summary><ol class="ai-timeline">${timeline.map(step=>`<li>${esc(step)}</li>`).join('')}</ol></details>`:''}
+        ${timeline.length?`<details><summary>AI activity timeline</summary><ol class="ai-timeline">${timeline.map(step=>`<li>${esc(step)}</li>`).join('')}</ol></details>`:''}
         ${reasoning?`<details><summary>AI reasoning</summary><pre>${esc(reasoning)}</pre></details>`:''}
         ${thinking?`<details><summary>Gemini thinking</summary><pre>${esc(thinking)}</pre></details>`:''}
         ${response?`<details><summary>Gemini response</summary><pre>${esc(response)}</pre></details>`:''}
       </div>
     </article>`;
   }).join('');
+  el.querySelectorAll('.incident').forEach(article=>{
+    const open=openSections.get(article.dataset.incidentKey);
+    if(!open)return;
+    article.querySelectorAll('details').forEach(details=>{
+      const summary=details.querySelector('summary')?.textContent||'';
+      const state=open.find(([title])=>title===summary);
+      if(state)details.open=state[1];
+    });
+  });
 }
 let previewHealth=null;
 let activeOutages=0;
@@ -666,7 +690,7 @@ function showToast(message,type='busy'){
 async function simulateOutage(){
   const b=document.getElementById('chaos-btn');
   const severitySelect=document.getElementById('severity-select');
-  const original='Simulate outage';
+  const original='Trigger outage';
   activeOutages++;
   b.textContent=activeOutages===1?'Injecting outage…':'Injecting outages ('+activeOutages+')…';
   b.setAttribute('aria-busy','true');
