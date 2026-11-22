@@ -43,14 +43,26 @@ type Incident struct {
 }
 
 var (
-	incidentsMu       sync.RWMutex
-	incidents         []Incident
-	totalIncidents    int
-	resolvedIncidents int
-	buildCommit       = "dev"
-	buildTime         = "unknown"
-	serverStartedAt   = time.Now()
+	incidentsMu          sync.RWMutex
+	incidents            []Incident
+	totalIncidents       int
+	resolvedIncidents    int
+	buildCommit          = "dev"
+	buildTime            = "unknown"
+	serverStartedAt      = time.Now()
+	telemetrySubscribers sync.Map
 )
+
+func publishTelemetry() {
+	telemetrySubscribers.Range(func(key, value any) bool {
+		changed := value.(chan struct{})
+		select {
+		case changed <- struct{}{}:
+		default:
+		}
+		return true
+	})
+}
 
 var outageScenarios = []struct {
 	Severity string
@@ -282,6 +294,10 @@ func main() {
 
 		ticker := time.NewTicker(1500 * time.Millisecond)
 		defer ticker.Stop()
+		changed := make(chan struct{}, 1)
+		subscriberID := fmt.Sprintf("%s-%d", r.RemoteAddr, time.Now().UnixNano())
+		telemetrySubscribers.Store(subscriberID, changed)
+		defer telemetrySubscribers.Delete(subscriberID)
 
 		sendSnapshot := func() {
 			pods, _ := k8sClient.ListPods(r.Context(), "default")
@@ -314,6 +330,8 @@ func main() {
 			case <-r.Context().Done():
 				return
 			case <-ticker.C:
+				sendSnapshot()
+			case <-changed:
 				sendSnapshot()
 			}
 		}
@@ -388,6 +406,7 @@ func main() {
 		incidents = append([]Incident{inc}, incidents...)
 		totalIncidents++
 		incidentsMu.Unlock()
+		publishTelemetry()
 
 		// 1. Actually crash the live NovaStore container via HTTP /crash
 		client := &http.Client{Timeout: 2 * time.Second}
@@ -408,6 +427,7 @@ func main() {
 			}
 		}
 		incidentsMu.Unlock()
+		publishTelemetry()
 
 		// 2. Run AI Agent diagnosis & recycle crashed pod so fresh container spawns immediately
 		podLogs := ""
@@ -426,6 +446,7 @@ func main() {
 			}
 		}
 		incidentsMu.Unlock()
+		publishTelemetry()
 		runbooks := ai.RetrieveRunbooks(scenario.Name+" "+podLogs+" "+fmt.Sprint(events), 3)
 		telemetry := fmt.Sprintf(
 			"%s incident: %s; %d NovaStore copy/copies exited with code 1 while serving live checkout traffic.\nPod logs:\n%s\nKubernetes events:\n%v\nRetrieved runbooks:\n%v",
@@ -442,6 +463,7 @@ func main() {
 			}
 		}
 		incidentsMu.Unlock()
+		publishTelemetry()
 		time.Sleep(450 * time.Millisecond)
 
 		healed := false
@@ -584,6 +606,7 @@ func main() {
 		if err := saveIncidentHistory("./data/incidents.json"); err != nil {
 			log.Printf("could not persist incident history: %v", err)
 		}
+		publishTelemetry()
 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(inc)

@@ -696,6 +696,20 @@ async function checkStore(){
     setStoreStatus(false);
   }
 }
+
+async function refreshAfterOutage(){
+  await Promise.all([
+    checkStore(),
+    fetch('/api/incidents',{cache:'no-store'})
+      .then(async response=>{
+        if(!response.ok)return;
+        const data=await response.json();
+        renderIncidents(data.incidents,data.stats);
+      })
+      .catch(()=>{})
+  ]);
+}
+
 function showToast(message,type='busy'){
   const region=document.getElementById('toast-region');
   if(!region)return;
@@ -729,6 +743,7 @@ async function simulateOutage(){
       const message=await response.text();
       throw new Error(message||'Outage simulation failed');
     }
+    await refreshAfterOutage();
     showToast('Outage injected; recovery is in progress','success');
   }catch(error){
     const message=error.name==='AbortError'?'Outage request timed out':'Outage request failed';
