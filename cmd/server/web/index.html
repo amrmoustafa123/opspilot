@@ -38,9 +38,10 @@
     .service-map{margin:10px 14px 14px;padding:12px;border:1px solid #263240;border-radius:8px;background:#0d141c}    .service-map-title{display:flex;justify-content:space-between;margin-bottom:10px;color:#8291a1;font-size:10px;text-transform:uppercase;letter-spacing:.08em}.service-tree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.service-group{min-width:0}.service-node{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:38px;margin-bottom:6px;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#151e29;color:#cbd5e1;font-size:11px}.service-node:last-child{margin-bottom:0}.service-node span:last-child{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.12);flex:0 0 auto}.service-node.bad{border-color:#9f4456;background:#21151a}.service-node.bad span:last-child{background:#fb7185;box-shadow:0 0 0 3px rgba(251,113,133,.12)}
     .incident-progress{margin:8px 0;padding:7px 9px;border-radius:6px;background:#101720;color:#a9bac7;font-size:11px}.incident p{margin:4px 0}
     .incident{padding:8px 10px;margin-bottom:6px}.incmeta{align-items:center;margin-bottom:5px}.incmeta strong{display:flex;align-items:center;gap:7px}.incident-number{display:inline-grid;place-items:center;width:24px;height:24px;border:1px solid #60a5fa;border-radius:50%;background:#172538;color:#93c5fd;font-size:10px;font-weight:800;flex:0 0 auto}.incident > p{margin:3px 0!important}
+    .incident-severity,.incident-kind{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:800}.incident-severity{border:1px solid #60a5fa;background:#172538;color:#93c5fd}.incident-severity.severity-minor{border-color:#34d399;color:#86efac}.incident-severity.severity-moderate{border-color:#fbbf24;color:#fde68a}.incident-severity.severity-major{border-color:#fb923c;color:#fdba74}.incident-severity.severity-critical{border-color:#fb7185;color:#fecdd3}.incident-severity.severity-catastrophic{border-color:#ef4444;background:#351923;color:#fca5a5}.incident-kind{border:1px solid #35536b;background:#101720;color:#cbd5e1}.incident-state{color:#86efac;font-size:10px;font-weight:800}
     .incident-progress{margin:5px 0;padding:5px 7px;font-size:10px}
     .incident-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:5px}.incident-summary p{padding:6px 8px;line-height:1.35;font-size:11px}.incident-summary strong{display:block;margin-bottom:2px}.incident-summary .summary-happened{border-left:3px solid #60a5fa}.incident-summary .summary-broke{border-left:3px solid #fb7185}.incident-summary .summary-fixed{border-left:3px solid #34d399}.incident-summary .summary-happened strong{color:#93c5fd}.incident-summary .summary-broke strong{color:#fecdd3}.incident-summary .summary-fixed strong{color:#86efac}
-    .incident-evidence{display:grid;gap:4px;margin-top:5px}.incident-evidence details{border-color:#263240}.incident-evidence summary{padding:6px 8px;font-size:10px}.incident-evidence pre{padding:7px;font-size:10px}
+    .incident-evidence{display:grid;gap:4px;margin-top:5px}.incident-evidence details{border-color:#263240}.incident-evidence summary{padding:6px 8px;font-size:10px}.incident-evidence pre{padding:7px;font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}.json-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.json-key{color:#93c5fd}.json-string{color:#86efac}.json-number{color:#fbbf24}.json-boolean{color:#c4b5fd}.json-null{color:#fb7185}
     .ai-timeline{counter-reset:timeline;position:relative;margin:0;padding:8px 8px 8px 34px;list-style:none;font-size:10px}.ai-timeline:before{content:"";position:absolute;left:16px;top:17px;bottom:17px;width:2px;border-radius:2px;background:#35536b}.ai-timeline li{counter-increment:timeline;position:relative;margin:5px 0;line-height:18px}.ai-timeline li:before{content:counter(timeline);position:absolute;left:-26px;top:0;display:inline-grid;place-items:center;width:18px;height:18px;border:2px solid #93c5fd;border-radius:50%;background:#172538;color:#dbeafe;font-size:9px;font-weight:800;box-shadow:0 0 0 3px #101720}
     .ai-summary.simple{grid-template-columns:.8fr 1.35fr 1.35fr}
     .ai-summary{display:none}
@@ -294,6 +295,25 @@
 </div>
 <script>
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function highlightJson(value){
+  let text=String(value??'');
+  const fenced=text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if(fenced)text=fenced[1];
+  try{text=JSON.stringify(JSON.parse(text),null,2);}catch(_){}
+  return text.replace(/("(?:\\u[\da-fA-F]{4}|\\[^u]|[^\\"])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,(match,stringValue,colon,keyword)=>{
+    if(keyword){
+      const type=keyword==='null'?'json-null':'json-boolean';
+      return `<span class="${type}">${esc(keyword)}</span>`;
+    }
+    if(stringValue){
+      const escaped=esc(stringValue);
+      return colon
+        ?`<span class="json-key">${escaped}</span>${esc(colon)}`
+        :`<span class="json-string">${escaped}</span>`;
+    }
+    return `<span class="json-number">${esc(match)}</span>`;
+  });
+}
 function topologyIcon(type){
   if(type==='control'){
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l7 3v5c0 4.7-2.8 8.1-7 10-4.2-1.9-7-5.3-7-10V6l7-3z"/><path d="M9.5 12l1.7 1.7 3.8-4"/></svg>';
@@ -545,9 +565,11 @@ function renderIncidents(items,stats){
       :investigating
         ?(d.action?'Fix in progress':'AI analyzing')
         :'Review needed';
+    const scenarioName=String(i.scenario||'NovaStore outage');
+    const severityClass=String(severity||'outage').toLowerCase().replace(/[^a-z0-9]+/g,'-');
     const incidentKey=`${i.timestamp||''}|${target}|${i.scenario||''}`;
     return `<article class="incident ${recovered?'healed':'open'}" data-incident-key="${esc(incidentKey)}">
-      <div class="incmeta"><strong><span class="incident-number">${String(index+1).padStart(2,'0')}</span>${esc(severity||'Outage')} · ${esc(recovered?'Recovered':state)}</strong><span>${esc(i.timestamp)}</span></div>
+      <div class="incmeta"><strong><span class="incident-number">${String(index+1).padStart(2,'0')}</span><span class="incident-severity severity-${esc(severityClass)}">${esc(severity||'Outage')}</span><span class="incident-kind">${esc(scenarioName)}</span><span class="incident-state">${esc(recovered?'Recovered':state)}</span></strong><span>${esc(i.timestamp)}</span></div>
       <p><strong>${esc(target)}</strong> · ${esc(i.scenario||'NovaStore outage')}</p>
       <div class="incident-progress">${esc(progress)}</div>
       ${providerLabel?`<p><strong>Analysis</strong> ${esc(providerLabel)}</p>`:''}
@@ -560,7 +582,7 @@ function renderIncidents(items,stats){
         ${timeline.length?`<details><summary>AI activity timeline</summary><ol class="ai-timeline">${timeline.map(step=>`<li>${esc(step)}</li>`).join('')}</ol></details>`:''}
         ${reasoning?`<details><summary>AI reasoning</summary><pre>${esc(reasoning)}</pre></details>`:''}
         ${thinking?`<details><summary>Gemini thinking</summary><pre>${esc(thinking)}</pre></details>`:''}
-        ${response?`<details><summary>Gemini response</summary><pre>${esc(response)}</pre></details>`:''}
+        ${response?`<details><summary>Gemini response</summary><pre class="json-code">${highlightJson(response)}</pre></details>`:''}
       </div>
     </article>`;
   }).join('');
