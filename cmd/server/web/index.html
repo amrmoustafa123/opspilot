@@ -49,7 +49,7 @@
     .topology-column.control-column:before{content:"CONTROL PLANE"}
     .topology-column.store-column:before{content:"NOVA STORE WORKLOAD"}
     .topology-column.client-column:before{content:"CLIENT"}
-    .topology-column.store-column{height:auto;min-height:186px;border:1px dashed #5b7184;border-radius:10px;padding:24px 10px 10px;background:rgba(96,165,250,.025)}
+    .topology-column.store-column{height:fit-content;min-height:0;border:1px dashed #5b7184;border-radius:10px;padding:24px 10px 10px;background:rgba(96,165,250,.025)}
     .architecture-links{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
     .architecture-path{fill:none;stroke:#66839a;stroke-width:2;stroke-linecap:round;stroke-dasharray:7 8;animation:architecture-flow 1.2s linear infinite}
     .architecture-endpoint{fill:#66839a;stroke:#d5e4ee;stroke-width:2}
@@ -66,7 +66,7 @@
     #workloads:fullscreen{width:100vw;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#090e14;padding:24px}
     #workloads:fullscreen .topology{flex:1;min-height:0;grid-template-columns:minmax(140px,.7fr) minmax(0,2fr) minmax(140px,.7fr);padding:30px clamp(12px,2.5vw,26px) 18px}
     #workloads:fullscreen .topology-node{min-height:clamp(120px,30vh,190px)}
-    #workloads:fullscreen .store-column{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));min-height:0}
+    #workloads:fullscreen .store-column{height:fit-content;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));min-height:0;align-self:center;align-content:center}
     #workloads:fullscreen .table{display:none}
     .topology-column.store-column{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));align-content:start;gap:10px}
     .topology-column.store-column .route-label{grid-column:1/-1}
