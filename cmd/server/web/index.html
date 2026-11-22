@@ -88,7 +88,7 @@
       .topbar{height:auto;min-height:64px;padding:10px 12px;gap:8px;align-items:flex-start}
       .topbar .title{font-size:15px;align-self:center}
       .toplinks{flex:1;min-width:0;justify-content:flex-end;gap:6px;flex-wrap:wrap}
-      .toplinks>a{display:none}
+      .toplinks>a:not(.github-link){display:none}
       .build-info{text-align:right}
       .build-info>span:last-child{display:none}
       .live{font-size:10px}
@@ -157,6 +157,7 @@
           <span id="build-time">Built —</span>
         </div>
         <div class="live"><i></i><span id="stream-state">Telemetry connecting</span></div>
+        <a class="github-link" href="https://github.com/oceansync/opspilot" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
         <a href="/store/" target="_blank">Open NovaStore ↗</a>
         <button class="outage" id="chaos-btn" onclick="simulateOutage()">Simulate outage</button>
       </div>
