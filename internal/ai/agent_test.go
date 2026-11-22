@@ -81,3 +81,22 @@ func TestGeminiKeyFile(t *testing.T) {
 		t.Fatal("could not read Gemini key file")
 	}
 }
+
+func TestGenerateOutageRequiresGeminiConfiguration(t *testing.T) {
+	t.Setenv("GEMINI_API_KEY", "")
+	t.Setenv("GEMINI_API_KEY_FILE", "")
+	originalDir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chdir(originalDir)
+	})
+
+	if _, err := GenerateOutage(context.Background()); err == nil {
+		t.Fatal("AI outage generation should report when Gemini is not configured")
+	}
+}

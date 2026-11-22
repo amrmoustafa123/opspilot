@@ -34,6 +34,9 @@
     .incidents{background:#111821}.incident{border-color:#263240;background:#151e29}.incident.healed{border-left-color:#34d399}.incident.open{border-left-color:#fbbf24}.incmeta strong{color:#dbe7f4}.incmeta span{color:#8291a1}.incident p{color:#9aa8b7}.triage{background:#101720;border-color:#263240}.triage div{color:#9aa8b7}.empty{color:#7f8f9f}
     .ai-summary{display:grid;grid-template-columns:.8fr 1.35fr 1.35fr;gap:6px;margin:8px 0}.ai-summary div{min-width:0;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#101720}.ai-summary small{display:block;margin-bottom:3px;color:#8291a1;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}.ai-summary span{display:block;color:#cbd5e1;font-size:11px;line-height:1.35}.ai-provider{color:#93c5fd!important;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
     .try-demo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin-bottom:12px}.try-demo-copy{min-width:230px}.try-demo-copy strong{display:block;color:#edf4fb;font-size:14px}.try-demo-copy span{display:block;margin-top:3px;color:#94a3b3;font-size:12px}.try-demo-controls{display:flex;align-items:center;gap:8px}.try-demo-controls select{height:36px;min-width:220px}.try-demo-controls .outage{height:36px}
+    .possible-outages{margin-top:7px;color:#94a3b3;font-size:11px}.possible-outages summary{cursor:pointer;color:#93c5fd}.possible-outages ul{margin:6px 0 0;padding:7px 8px 7px 24px;border:1px solid #263240;border-radius:6px;background:#101720}.possible-outages li{margin:3px 0}.possible-outages strong{display:inline;color:#dbe7f4;font-size:11px}
+    .try-demo-controls .ai-outage{border-color:#60a5fa;background:#172538;color:#dbeafe;box-shadow:none}.try-demo-controls .ai-outage:hover{border-color:#93c5fd;background:#1e3a5f}
+    .ai-thinking-stream{position:relative;color:#cbd5e1}.ai-thinking-stream.streaming:after{content:"";display:inline-block;width:6px;height:14px;margin-left:3px;vertical-align:-2px;background:#60a5fa;animation:thinking-cursor .75s steps(1,end) infinite}@keyframes thinking-cursor{50%{opacity:0}}
     .chaos-toggle{display:flex;align-items:center;gap:7px;color:#cbd5e1;font-size:11px;white-space:nowrap}.chaos-toggle input{accent-color:#fb7185}
     .service-map{margin:10px 14px 14px;padding:12px;border:1px solid #263240;border-radius:8px;background:#0d141c}    .service-map-title{display:flex;justify-content:space-between;margin-bottom:10px;color:#8291a1;font-size:10px;text-transform:uppercase;letter-spacing:.08em}.service-tree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.service-group{min-width:0}.service-node{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:38px;margin-bottom:6px;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#151e29;color:#cbd5e1;font-size:11px}.service-node:last-child{margin-bottom:0}.service-node span:last-child{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.12);flex:0 0 auto}.service-node.bad{border-color:#9f4456;background:#21151a}.service-node.bad span:last-child{background:#fb7185;box-shadow:0 0 0 3px rgba(251,113,133,.12)}
     .incident-progress{margin:8px 0;padding:7px 9px;border-radius:6px;background:#101720;color:#a9bac7;font-size:11px}.incident p{margin:4px 0}
@@ -217,6 +220,16 @@
         <div class="try-demo-copy">
           <strong>Try an outage</strong>
           <span>Watch NovaStore fail, then see OpsPilot diagnose and recover it.</span>
+          <details class="possible-outages">
+            <summary>Possible outages</summary>
+            <ul>
+              <li><strong>Minor</strong> — Slow checkout response</li>
+              <li><strong>Moderate</strong> — Checkout process panic</li>
+              <li><strong>Major</strong> — NovaStore replica failure</li>
+              <li><strong>Critical</strong> — Region-level service degradation</li>
+              <li><strong>Catastrophic</strong> — Complete NovaStore outage</li>
+            </ul>
+          </details>
         </div>
         <div class="try-demo-controls">
           <select id="severity-select" aria-label="Outage size">
@@ -229,6 +242,7 @@
           </select>
           <label class="chaos-toggle"><input id="auto-chaos" type="checkbox"> AI chaos</label>
           <button class="outage" id="chaos-btn" onclick="simulateOutage()">Trigger outage</button>
+          <button class="outage ai-outage" id="ai-chaos-btn" type="button" onclick="simulateAIOutage()">Random AI-induced outage</button>
         </div>
       </section>
       <section class="metrics">
@@ -295,6 +309,25 @@
 </div>
 <script>
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+const streamedThinking=new Map();
+function animateThinking(pre,thinking,incidentKey){
+  const key=incidentKey+'|thinking';
+  const state=streamedThinking.get(key)||{shown:0,full:'',timer:null};
+  const full=String(thinking||'');
+  state.full=full;
+  if(state.timer)clearInterval(state.timer);
+  pre.classList.add('streaming');
+  state.timer=setInterval(()=>{
+    state.shown=Math.min(full.length,state.shown+3);
+    pre.textContent=full.slice(0,state.shown);
+    if(state.shown>=full.length){
+      clearInterval(state.timer);
+      state.timer=null;
+      pre.classList.remove('streaming');
+    }
+  },18);
+  streamedThinking.set(key,state);
+}
 function highlightJson(value){
   let text=String(value??'');
   const fenced=text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
@@ -420,7 +453,7 @@ function renderPods(pods){
   el.innerHTML=storePods.length?storePods.map(p=>{
     const cls=p.ready?'running':p.phase==='Pending'?'pending':'failed';
     const friendly=p.display_name||p.name;
-    const state=p.ready?'Healthy':p.phase==='Running'?'Starting':p.phase||'Unknown';
+    const state=p.ready?'Healthy':p.phase==='Running'?'Starting':p.phase||'Status unavailable';
     const readiness=Number.isInteger(p.ready_containers)&&Number.isInteger(p.total_containers)&&p.total_containers>0?` · ${p.ready_containers}/${p.total_containers} ready`:'';
     return `<tr><td><strong>${esc(friendly)}</strong></td><td><span class="badge ${cls}"><i></i>${esc(state)}${esc(readiness)}</span></td><td>${esc(p.restarts)}</td><td>${esc(podType(p.name)==='nova-store'?'NovaStore shop':podType(p.name)==='control-plane'?'OpsPilot control plane':'System')}</td></tr>`;
   }).join(''):'<tr><td colspan="4" style="color:#667480">No workloads observed</td></tr>';
@@ -472,7 +505,7 @@ function renderPods(pods){
     let node=storeTopology.querySelector(`[data-pod-name="${CSS.escape(pod.name)}"]`);
     const healthy=pod.ready===true;
     const copy=String.fromCharCode(65+index);
-    const readiness=Number.isInteger(pod.ready_containers)&&Number.isInteger(pod.total_containers)?`${pod.ready_containers}/${pod.total_containers} ready`:'Readiness unknown';
+    const readiness=Number.isInteger(pod.ready_containers)&&Number.isInteger(pod.total_containers)?`${pod.ready_containers}/${pod.total_containers} ready`:'Readiness data unavailable';
     const state=healthy?'Healthy':pod.phase==='Running'?`Starting · ${readiness}`:(pod.phase||'Unavailable');
     if(!node){
       node=document.createElement('div');
@@ -523,39 +556,42 @@ function renderIncidents(items,stats){
     const state=i.status|| (i.auto_healed?'RECOVERED':'REMEDIATION BLOCKED');
     const target=i.target_name||friendlyTarget(i.target_pod||'');
     const severity=i.severity||'';
+    const scenarioName=String(i.scenario||'NovaStore outage');
     const rawCause=String(d.root_cause||d.what_broke||'');
-    const legacyOOM=/oom|503|worker stall/i.test(rawCause);
-    const cause=legacyOOM
-      ?'The checkout worker ran out of usable memory (out of memory, or OOM) and stopped responding.'
-      :String(d.what_broke||rawCause||'The incident is still being analyzed.');
+    const cause=String(d.what_broke||rawCause||
+      (`The "${scenarioName}" event is under investigation; pod telemetry and Kubernetes events are being correlated before a guarded recovery is selected.`));
     const recovered=Boolean(i.auto_healed)||/^recovered$/i.test(state);
     const investigating=/^triage in progress$/i.test(state);
-    const what=String(d.what_happened||(legacyOOM?'The demonstration intentionally stopped the NovaStore checkout worker. Customers could no longer reach that shop copy.':i.scenario||'A NovaStore outage test affected the storefront.'));
+    const what=String(d.what_happened||
+      `The ${String(severity||'').toLowerCase()+' '}outage test, "${scenarioName}", affected ${target} during live checkout traffic.`);
     const broke=String(d.what_broke||cause);
     let fix=String(d.fix_taken||'');
     if(!fix&&recovered){
-      fix='OpsPilot completed guarded recovery for '+(i.scenario||'this NovaStore outage')+': Kubernetes restored healthy NovaStore capacity and verified checkout readiness.';
+      fix=d.action==='scale_up'
+        ?`OpsPilot added NovaStore capacity for "${scenarioName}", and Kubernetes verified enough healthy replicas before restoring checkout traffic.`
+        :`OpsPilot recycled ${target} for "${scenarioName}", and Kubernetes replaced it with a verified healthy NovaStore copy.`;
     }
-    if(!recovered&&!fix)fix='AI analysis is complete, but a guarded recovery has not yet restored a verified healthy copy.';
+    if(!recovered&&!fix){
+      fix=investigating
+        ?`The guarded recovery for "${scenarioName}" is still in progress; Kubernetes has not yet verified a healthy replacement for ${target}.`
+        :'A guarded recovery could not verify a healthy replacement, so NovaStore remains under remediation review.';
+    }
     const provider=d.provider?String(d.provider):'';
     const providerLabel=provider==='deterministic-fallback'
       ?'Built-in fallback analysis'
       :provider.startsWith('gemini')
         ?'Gemini analysis'
         :'';
-    const thinking=String(d.ai_thinking||d.thinking||(
-      provider==='deterministic-fallback'
-        ?d.reasoning||'A fresh container gives the checkout service a clean process and restores readiness.'
-        :'No separate thinking text was returned by the model.'
-    ));
-    const response=String(d.ai_response||d.response||JSON.stringify({
-      root_cause:d.root_cause||null,
-      what_happened:d.what_happened||null,
-      what_broke:d.what_broke||null,
-      fix_taken:d.fix_taken||null,
-      action:d.action||null,
-      reasoning:d.reasoning||null
-    },null,2));
+    const thinking=String(d.ai_thinking||d.thinking||'');
+    const response=String(d.ai_response||d.response||
+      (provider==='deterministic-fallback'?JSON.stringify({
+        root_cause:d.root_cause||null,
+        what_happened:d.what_happened||null,
+        what_broke:d.what_broke||null,
+        fix_taken:d.fix_taken||null,
+        action:d.action||null,
+        reasoning:d.reasoning||null
+      },null,2):''));
     const reasoning=String(d.reasoning||'');
     const timeline=Array.isArray(i.timeline)?i.timeline:[];
     const progress=recovered
@@ -563,7 +599,6 @@ function renderIncidents(items,stats){
       :investigating
         ?(d.action?'Fix in progress':'AI analyzing')
         :'Review needed';
-    const scenarioName=String(i.scenario||'NovaStore outage');
     const severityClass=String(severity||'outage').toLowerCase().replace(/[^a-z0-9]+/g,'-');
     const incidentKey=`${i.timestamp||''}|${target}|${i.scenario||''}`;
     return `<article class="incident ${recovered?'healed':'open'}" data-incident-key="${esc(incidentKey)}">
@@ -579,11 +614,15 @@ function renderIncidents(items,stats){
       <div class="incident-evidence">
         ${timeline.length?`<details><summary>AI activity timeline</summary><ol class="ai-timeline">${timeline.map(step=>`<li>${esc(step)}</li>`).join('')}</ol></details>`:''}
         ${reasoning?`<details><summary>AI reasoning</summary><pre>${esc(reasoning)}</pre></details>`:''}
-        ${thinking?`<details><summary>Gemini thinking</summary><pre>${esc(thinking)}</pre></details>`:''}
-        ${response?`<details><summary>Gemini response</summary><pre class="json-code">${highlightJson(response)}</pre></details>`:''}
+        ${thinking&&provider.startsWith('gemini')?`<details open><summary>Gemini thinking</summary><pre class="ai-thinking-stream" data-thinking="${esc(thinking)}"></pre></details>`:''}
+        ${response?`<details><summary>${provider==='deterministic-fallback'?'Built-in analysis response':'Gemini response'}</summary><pre class="json-code">${highlightJson(response)}</pre></details>`:''}
       </div>
     </article>`;
   }).join('');
+  el.querySelectorAll('.ai-thinking-stream').forEach(pre=>{
+    const article=pre.closest('.incident');
+    animateThinking(pre,pre.dataset.thinking||'',article?.dataset.incidentKey||'');
+  });
   el.querySelectorAll('.incident').forEach(article=>{
     const open=openSections.get(article.dataset.incidentKey);
     if(!open)return;
@@ -632,12 +671,12 @@ async function loadBuildInfo(){
     const response=await fetch('/api/build',{cache:'no-store'});
     if(!response.ok)return;
     const build=await response.json();
-    document.getElementById('build-commit').textContent=build.commit||'unknown';
+    document.getElementById('build-commit').textContent=build.commit||'development';
     buildUptimeSeconds=Number(build.uptime_seconds)||0;
     document.getElementById('build-uptime').textContent=formatUptime(buildUptimeSeconds);
     const built=document.getElementById('build-time');
     if(!build.build_time||build.build_time==='unknown'){
-      built.textContent='Built —';
+      built.textContent='Build time unavailable';
       return;
     }
     const date=new Date(build.build_time);
@@ -721,19 +760,23 @@ function showToast(message,type='busy'){
     setTimeout(()=>toast.remove(),180);
   },3500);
 }
-async function simulateOutage(){
-  const b=document.getElementById('chaos-btn');
+async function simulateAIOutage(){
+  await simulateOutage(true);
+}
+
+async function simulateOutage(aiGenerated=false){
+  const b=document.getElementById(aiGenerated?'ai-chaos-btn':'chaos-btn');
   const severitySelect=document.getElementById('severity-select');
-  const original='Trigger outage';
+  const original=aiGenerated?'Random AI-induced outage':'Trigger outage';
   activeOutages++;
   b.textContent=activeOutages===1?'Injecting outage…':'Injecting outages ('+activeOutages+')…';
   b.setAttribute('aria-busy','true');
   showToast('Outage injection started','busy');
-  const severity=severitySelect.value;
+  const severity=aiGenerated?'random':severitySelect.value;
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),25000);
   try{
-    const response=await fetch('/api/chaos?severity='+encodeURIComponent(severity),{
+    const response=await fetch('/api/chaos?severity='+encodeURIComponent(severity)+(aiGenerated?'&ai=1':''),{
       method:'POST',
       signal:controller.signal
     });

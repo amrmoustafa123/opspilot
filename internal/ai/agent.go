@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -28,6 +29,14 @@ type Runbook struct {
 	Name      string `json:"name"`
 	Keywords  string `json:"keywords"`
 	Procedure string `json:"procedure"`
+}
+
+type OutagePlan struct {
+	Severity string `json:"severity"`
+	Scenario string `json:"scenario"`
+	Target   string `json:"target"`
+	Reason   string `json:"reason"`
+	Provider string `json:"provider"`
 }
 
 var runbooks = []Runbook{
@@ -63,6 +72,102 @@ func RetrieveRunbooks(query string, limit int) []Runbook {
 		result = append(result, match.runbook)
 	}
 	return result
+}
+
+func geminiAPIKey() string {
+	apiKey := strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
+	if apiKey == "" {
+		apiKeyFile := strings.TrimSpace(os.Getenv("GEMINI_API_KEY_FILE"))
+		if apiKeyFile != "" {
+			if content, err := os.ReadFile(apiKeyFile); err == nil {
+				apiKey = strings.TrimSpace(string(content))
+			}
+		}
+	}
+	if apiKey == "" {
+		for _, envPath := range []string{"internal/ai/.env", ".env"} {
+			if content, err := os.ReadFile(envPath); err == nil {
+				for _, line := range strings.Split(string(content), "\n") {
+					line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "export "))
+					key, value, ok := strings.Cut(line, "=")
+					if ok && (strings.TrimSpace(key) == "GEMINI_API_KEY" || strings.TrimSpace(key) == "gemini_key") {
+						apiKey = strings.Trim(strings.TrimSpace(value), `"'`)
+						break
+					}
+				}
+			}
+			if apiKey != "" {
+				break
+			}
+		}
+	}
+	return apiKey
+}
+
+func GenerateOutage(ctx context.Context) (OutagePlan, error) {
+	apiKey := geminiAPIKey()
+	if apiKey == "" {
+		return OutagePlan{}, fmt.Errorf("Gemini API key is not configured")
+	}
+	stack := "The demo system is NovaStore: a Kubernetes deployment with 1-2 demo-store pods, a reverse proxy, frontend API, cart, payment, Redis, and PostgreSQL. Only NovaStore demo-store pod restarts are currently executable."
+	prompt := fmt.Sprintf(`You are generating a safe outage scenario for a live Kubernetes demo. Use only this stack: %s
+Choose exactly one permitted scenario: Minor/Slow checkout response, Moderate/Checkout process panic, Major/NovaStore replica failure, Critical/Region-level service degradation, or Catastrophic/Complete NovaStore outage.
+Respond ONLY with valid JSON matching {"severity":"Minor|Moderate|Major|Critical|Catastrophic","scenario":"exact permitted scenario name","target":"demo-store","reason":"one concrete sentence based only on the permitted scenario"}.
+Do not invent components, credentials, external dependencies, or destructive actions outside the permitted stack.`, stack)
+	body, _ := json.Marshal(map[string]any{
+		"contents":         []map[string]any{{"parts": []map[string]string{{"text": prompt}}}},
+		"generationConfig": map[string]any{"responseMimeType": "application/json"},
+	})
+	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey
+	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return OutagePlan{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		message, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return OutagePlan{}, fmt.Errorf("Gemini outage generation returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(message)))
+	}
+	var raw struct {
+		Candidates []struct {
+			Content struct {
+				Parts []struct {
+					Text string `json:"text"`
+				} `json:"parts"`
+			} `json:"content"`
+		} `json:"candidates"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return OutagePlan{}, err
+	}
+	if len(raw.Candidates) == 0 || len(raw.Candidates[0].Content.Parts) == 0 {
+		return OutagePlan{}, fmt.Errorf("Gemini outage generation returned no candidates")
+	}
+	text := strings.TrimSpace(raw.Candidates[0].Content.Parts[0].Text)
+	text = strings.TrimSpace(strings.TrimPrefix(text, "```json"))
+	text = strings.TrimSpace(strings.TrimSuffix(text, "```"))
+	var plan OutagePlan
+	if err := json.Unmarshal([]byte(text), &plan); err != nil {
+		return OutagePlan{}, fmt.Errorf("Gemini outage generation returned invalid JSON")
+	}
+	allowed := map[string]bool{
+		"Slow checkout response":           true,
+		"Checkout process panic":           true,
+		"NovaStore replica failure":        true,
+		"Region-level service degradation": true,
+		"Complete NovaStore outage":        true,
+	}
+	if !allowed[plan.Scenario] || plan.Target != "demo-store" {
+		return OutagePlan{}, fmt.Errorf("Gemini outage plan used an unsupported scenario or target")
+	}
+	severityAllowed := map[string]bool{"Minor": true, "Moderate": true, "Major": true, "Critical": true, "Catastrophic": true}
+	if !severityAllowed[plan.Severity] {
+		return OutagePlan{}, fmt.Errorf("Gemini outage plan used an unsupported severity")
+	}
+	plan.Provider = "gemini-2.5-flash"
+	return plan, nil
 }
 
 func fallbackDiagnosis(telemetry string) Diagnosis {
@@ -125,33 +230,8 @@ func fallbackDiagnosis(telemetry string) Diagnosis {
 }
 
 // AnalyzeIncident uses structured LLM reasoning with deterministic action guardrails.
-func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
-	apiKey := strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
-	if apiKey == "" {
-		apiKeyFile := strings.TrimSpace(os.Getenv("GEMINI_API_KEY_FILE"))
-		if apiKeyFile != "" {
-			if content, err := os.ReadFile(apiKeyFile); err == nil {
-				apiKey = strings.TrimSpace(string(content))
-			}
-		}
-	}
-	if apiKey == "" {
-		for _, envPath := range []string{"internal/ai/.env", ".env"} {
-			if content, err := os.ReadFile(envPath); err == nil {
-				for _, line := range strings.Split(string(content), "\n") {
-					line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "export "))
-					key, value, ok := strings.Cut(line, "=")
-					if ok && (strings.TrimSpace(key) == "GEMINI_API_KEY" || strings.TrimSpace(key) == "gemini_key") {
-						apiKey = strings.Trim(strings.TrimSpace(value), `"'`)
-						break
-					}
-				}
-			}
-			if apiKey != "" {
-				break
-			}
-		}
-	}
+func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(string)) Diagnosis {
+	apiKey := geminiAPIKey()
 	if apiKey == "" {
 		return fallbackDiagnosis(telemetry)
 	}
@@ -170,7 +250,7 @@ func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
 		},
 	})
 
-	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey
+	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=" + apiKey
 	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 
@@ -184,7 +264,7 @@ func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
 		return Diagnosis{RootCause: "Gemini API returned an error", Action: "none", Reasoning: fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(message))), Provider: "gemini-error"}
 	}
 
-	var raw struct {
+	type streamChunk struct {
 		Candidates []struct {
 			Content struct {
 				Parts []struct {
@@ -194,33 +274,56 @@ func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
 			} `json:"content"`
 		} `json:"candidates"`
 	}
-	_ = json.NewDecoder(resp.Body).Decode(&raw)
-
-	var diag Diagnosis
-	if len(raw.Candidates) > 0 && len(raw.Candidates[0].Content.Parts) > 0 {
-		var thinkingParts []string
-		var responseParts []string
-		for _, part := range raw.Candidates[0].Content.Parts {
-			if strings.TrimSpace(part.Text) == "" {
+	var thinkingParts []string
+	var responseParts []string
+	scanner := bufio.NewScanner(resp.Body)
+	scanner.Buffer(make([]byte, 1024), 1024*1024)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		if payload == "" || payload == "[DONE]" {
+			continue
+		}
+		var chunk streamChunk
+		if err := json.Unmarshal([]byte(payload), &chunk); err != nil {
+			continue
+		}
+		if len(chunk.Candidates) == 0 {
+			continue
+		}
+		for _, part := range chunk.Candidates[0].Content.Parts {
+			text := strings.TrimSpace(part.Text)
+			if text == "" {
 				continue
 			}
 			if part.Thought {
-				thinkingParts = append(thinkingParts, strings.TrimSpace(part.Text))
+				thinkingParts = append(thinkingParts, text)
+				if len(onThinking) > 0 && onThinking[0] != nil {
+					onThinking[0](strings.TrimSpace(strings.Join(thinkingParts, "")))
+				}
 			} else {
-				responseParts = append(responseParts, strings.TrimSpace(part.Text))
+				responseParts = append(responseParts, text)
 			}
 		}
-		diag.Thinking = strings.TrimSpace(strings.Join(thinkingParts, "\n\n"))
-		diag.Response = strings.TrimSpace(strings.Join(responseParts, "\n\n"))
-		if err := json.Unmarshal([]byte(diag.Response), &diag); err != nil {
-			return Diagnosis{
-				RootCause: "Gemini returned invalid structured output",
-				Action:    "none",
-				Reasoning: err.Error(),
-				Provider:  "gemini-error",
-				Thinking:  diag.Thinking,
-				Response:  diag.Response,
-			}
+	}
+	if err := scanner.Err(); err != nil {
+		return Diagnosis{RootCause: "Gemini thinking stream failed", Action: "none", Reasoning: err.Error(), Provider: "gemini-error"}
+	}
+
+	var diag Diagnosis
+	diag.Thinking = strings.TrimSpace(strings.Join(thinkingParts, ""))
+	diag.Response = strings.TrimSpace(strings.Join(responseParts, ""))
+	if err := json.Unmarshal([]byte(diag.Response), &diag); err != nil {
+		return Diagnosis{
+			RootCause: "Gemini returned invalid structured output",
+			Action:    "none",
+			Reasoning: err.Error(),
+			Provider:  "gemini-error",
+			Thinking:  diag.Thinking,
+			Response:  diag.Response,
 		}
 	}
 	if strings.TrimSpace(diag.RootCause) == "" {
@@ -229,13 +332,16 @@ func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
 	diag.Provider = "gemini-2.5-flash"
 
 	if strings.TrimSpace(diag.What) == "" {
-		diag.What = "The NovaStore checkout worker stopped during the active outage test."
+		contextDiag := fallbackDiagnosis(telemetry)
+		diag.What = contextDiag.What
 	}
 	if strings.TrimSpace(diag.Broke) == "" {
-		diag.Broke = "The affected shop copy stopped responding, so customers could not complete checkout until the copy was replaced."
+		contextDiag := fallbackDiagnosis(telemetry)
+		diag.Broke = contextDiag.Broke
 	}
 	if strings.TrimSpace(diag.Fix) == "" {
-		diag.Fix = "OpsPilot is preparing a guarded Kubernetes recovery action."
+		contextDiag := fallbackDiagnosis(telemetry)
+		diag.Fix = contextDiag.Fix
 	}
 
 	// Deterministic Safety Guardrail: enforce strict allowlist of permitted actions

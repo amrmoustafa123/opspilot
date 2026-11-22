@@ -358,8 +358,25 @@ func main() {
 
 		pods, _ := k8sClient.ListPods(ctx, "default")
 		requested := r.URL.Query().Get("severity")
+		generateWithAI := r.URL.Query().Get("ai") == "1"
+		aiOutageReason := ""
 		scenarioIndex := rand.Intn(len(outageScenarios))
-		if requested == "random" || requested == "" {
+		if generateWithAI {
+			plan, err := ai.GenerateOutage(ctx)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusServiceUnavailable)
+				return
+			}
+			requested = plan.Severity
+			aiOutageReason = plan.Reason
+			scenarioIndex = rand.Intn(len(outageScenarios))
+			for i, scenario := range outageScenarios {
+				if strings.EqualFold(plan.Scenario, scenario.Name) {
+					scenarioIndex = i
+					break
+				}
+			}
+		} else if requested == "random" || requested == "" {
 			scenarioIndex = rand.Intn(len(outageScenarios))
 		} else {
 			for i, scenario := range outageScenarios {
@@ -405,6 +422,11 @@ func main() {
 			Severity:   scenario.Severity,
 			Scenario:   scenario.Name,
 			Status:     "Triage in progress",
+			Diagnosis: ai.Diagnosis{
+				Provider:  "gemini-2.5-flash",
+				What:      aiOutageReason,
+				Reasoning: aiOutageReason,
+			},
 			Timeline: []string{
 				"Checkout traffic anomaly observed",
 				"Fault signal sent to NovaStore container",
@@ -461,7 +483,20 @@ func main() {
 			"%s incident: %s; %d NovaStore copy/copies exited with code 1 while serving live checkout traffic.\nPod logs:\n%s\nKubernetes events:\n%v\nRetrieved runbooks:\n%v",
 			scenario.Severity, scenario.Name, len(targets), podLogs, events, runbooks,
 		)
-		diag := ai.AnalyzeIncident(ctx, telemetry)
+		diag := ai.AnalyzeIncident(ctx, telemetry, func(thinking string) {
+			if strings.TrimSpace(thinking) == "" {
+				return
+			}
+			incidentsMu.Lock()
+			for i := range incidents {
+				if incidents[i].ID == incID {
+					incidents[i].Diagnosis.Thinking = thinking
+					incidents[i].Diagnosis.Provider = "gemini-2.5-flash"
+				}
+			}
+			incidentsMu.Unlock()
+			publishTelemetry()
+		})
 		incidentsMu.Lock()
 		for i := range incidents {
 			if incidents[i].ID == incID {
