@@ -38,8 +38,10 @@ type Incident struct {
 }
 
 var (
-	incidentsMu sync.RWMutex
-	incidents   []Incident
+	incidentsMu       sync.RWMutex
+	incidents         []Incident
+	totalIncidents    int
+	resolvedIncidents int
 )
 
 var outageScenarios = []struct {
@@ -108,11 +110,16 @@ func main() {
 			pods, _ := k8sClient.ListPods(r.Context(), "default")
 			incidentsMu.RLock()
 			incCopy := append([]Incident(nil), incidents...)
+			statsCopy := map[string]int{
+				"total":    totalIncidents,
+				"resolved": resolvedIncidents,
+			}
 			incidentsMu.RUnlock()
 
 			payload, _ := json.Marshal(map[string]any{
 				"pods":      pods,
 				"incidents": incCopy,
+				"stats":     statsCopy,
 				"server_ts": time.Now().Format("15:04:05"),
 			})
 			fmt.Fprintf(w, "data: %s\n\n", payload)
@@ -186,6 +193,7 @@ func main() {
 		}
 		incidentsMu.Lock()
 		incidents = append([]Incident{inc}, incidents...)
+		totalIncidents++
 		incidentsMu.Unlock()
 
 		// 1. Actually crash the live NovaStore container via HTTP /crash
@@ -287,6 +295,9 @@ func main() {
 		}
 		if len(incidents) > 8 {
 			incidents = incidents[:8]
+		}
+		if healed {
+			resolvedIncidents++
 		}
 		incidentsMu.Unlock()
 

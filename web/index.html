@@ -157,11 +157,11 @@ function renderPods(pods){
     node.innerHTML=`<span class="node-icon">${copy}</span><span class="node-copy"><strong>Shop copy ${copy}</strong><small>${healthy?'Healthy':'Unavailable'}</small></span><span class="node-status"></span>`;
   });
 }
-function renderIncidents(items){
+function renderIncidents(items,stats){
   const inc=Array.isArray(items)?items:[];
-  document.getElementById('metric-incidents').textContent=inc.length;
-  const healed=inc.filter(i=>i.auto_healed).length;
-  document.getElementById('metric-recovered').textContent=healed+' recovered';
+  const totals=stats||{};
+  document.getElementById('metric-incidents').textContent=Number.isInteger(totals.resolved)?totals.resolved:0;
+  document.getElementById('metric-recovered').textContent=(Number.isInteger(totals.resolved)?totals.resolved:0)+' recovered';
   if(inc.length)document.getElementById('metric-mttr').textContent=(inc[0].mttr_ms/1000).toFixed(2)+' s';
   const el=document.getElementById('incident-list');
   if(!inc.length)return;
@@ -235,7 +235,7 @@ function connectSSE(){
     try{
       const d=JSON.parse(e.data);
       renderPods(d.pods);
-      renderIncidents(d.incidents);
+      renderIncidents(d.incidents,d.stats);
       document.getElementById('last-update').textContent='Last update '+new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date());
     }catch(_){}
   };
