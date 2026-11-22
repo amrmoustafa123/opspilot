@@ -349,12 +349,31 @@ func main() {
 			podLogs, _ = k8sClient.GetPodLogs(ctx, "default", target, 100)
 			events, _ = k8sClient.ListEvents(ctx, "default", target)
 		}
+		incidentsMu.Lock()
+		for i := range incidents {
+			if incidents[i].ID == incID {
+				incidents[i].Timeline = append(incidents[i].Timeline,
+					fmt.Sprintf("AI read pod logs and %d Kubernetes event(s)", len(events)),
+					"AI correlated telemetry with matched runbooks",
+				)
+			}
+		}
+		incidentsMu.Unlock()
 		runbooks := ai.RetrieveRunbooks(scenario.Name+" "+podLogs+" "+fmt.Sprint(events), 3)
 		telemetry := fmt.Sprintf(
 			"%s incident: %s; %d NovaStore copy/copies exited with code 1 while serving live checkout traffic.\nPod logs:\n%s\nKubernetes events:\n%v\nRetrieved runbooks:\n%v",
 			scenario.Severity, scenario.Name, len(targets), podLogs, events, runbooks,
 		)
 		diag := ai.AnalyzeIncident(ctx, telemetry)
+		incidentsMu.Lock()
+		for i := range incidents {
+			if incidents[i].ID == incID {
+				incidents[i].Timeline = append(incidents[i].Timeline,
+					"AI completed RCA and prepared a fix plan",
+				)
+			}
+		}
+		incidentsMu.Unlock()
 		time.Sleep(450 * time.Millisecond)
 
 		healed := false

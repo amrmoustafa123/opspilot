@@ -29,6 +29,7 @@
     .topology{background:radial-gradient(circle at 50% 50%,#111b26,#0d141c 75%);border-bottom-color:var(--border)}.topology-node{background:#151e29;border-color:#2d3b4b;box-shadow:0 8px 24px rgba(0,0,0,.22)}.topology-node.good{border-color:#2f7d68}.topology-node.bad{border-color:#9f4456;background:#21151a}.node-icon{background:#1d2a38;color:#93c5fd}.node-copy strong{color:#edf4fb}.node-copy small{color:#92a1b1}.node-status{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.12)}.topology-node.bad .node-status{background:#fb7185;box-shadow:0 0 0 4px rgba(251,113,133,.12)}.route-label{color:#64748b}
     .shopcard{border-color:var(--border);background:#111821}.shopbar{background:#151e29;border-bottom-color:var(--border)}.shopbar strong{color:#dce6f1}.shopstate{color:#86efac}.shopstate.unavailable{color:#fb7185}.shopframe{background:#090e14}.shopactions{border-top-color:var(--border)}.shopactions a{color:#93c5fd}
     .incidents{background:#111821}.incident{border-color:#263240;background:#151e29}.incident.healed{border-left-color:#34d399}.incident.open{border-left-color:#fbbf24}.incmeta strong{color:#dbe7f4}.incmeta span{color:#8291a1}.incident p{color:#9aa8b7}.triage{background:#101720;border-color:#263240}.triage div{color:#9aa8b7}.empty{color:#7f8f9f}
+    .ai-summary{display:grid;grid-template-columns:.8fr 1.35fr 1.35fr;gap:6px;margin:8px 0}.ai-summary div{min-width:0;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#101720}.ai-summary small{display:block;margin-bottom:3px;color:#8291a1;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}.ai-summary span{display:block;color:#cbd5e1;font-size:11px;line-height:1.35}.ai-provider{color:#93c5fd!important;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
     ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#0b1016}::-webkit-scrollbar-thumb{background:#293746;border-radius:8px;border:2px solid #0b1016}::-webkit-scrollbar-thumb:hover{background:#354658}
     .topology-node{transition:border-color .35s ease,background .35s ease,box-shadow .35s ease,transform .35s ease,opacity .35s ease}
     .topology-node .node-status{transition:background .35s ease,box-shadow .35s ease,transform .35s ease}
@@ -127,6 +128,7 @@
       .shopbar strong{font-size:12px}
       .incidents{padding:8px}
       .incident{padding:9px 10px}
+      .ai-summary{grid-template-columns:1fr;gap:5px}
       .incmeta{gap:8px}
       .toast-region{top:64px;right:10px;left:10px}
       .toast{min-width:0;max-width:none;width:100%}
@@ -362,15 +364,41 @@ function renderIncidents(items,stats){
   el.innerHTML=inc.map(i=>{
     const d=i.diagnosis||{};
     const timeline=Array.isArray(i.timeline)?i.timeline:[];
-    const latestTimeline=timeline.slice(-3);
+    const latestTimeline=timeline.slice(-2);
     const steps=latestTimeline.length?`<div class="triage">${latestTimeline.map(s=>`<div>${esc(s)}</div>`).join('')}</div>`:'';
     const state=i.status|| (i.auto_healed?'RECOVERED':'REMEDIATION BLOCKED');
     const target=i.target_name||friendlyTarget(i.target_pod||'');
     const severity=i.severity?` · ${esc(i.severity)} severity`:'';
     const cause=String(d.root_cause||'Analyzing telemetry');
-    const shortCause=cause.length>92?cause.slice(0,89)+'…':cause;
+    const shortCause=cause.length>82?cause.slice(0,79)+'…':cause;
+    const eventCount=Array.isArray(i.events)?i.events.length:0;
+    const evidence=i.pod_logs
+      ?`Pod logs + ${eventCount} event${eventCount===1?'':'s'}`
+      :'Reading pod logs…';
+    const action=String(d.action||'pending');
+    const fixPlan=action==='restart_pod'
+      ?'Recycle failed pod; verify replacement readiness'
+      :action==='scale_up'
+        ?'Scale within the safe replica limit'
+        :action==='none'
+          ?'Observe only; no remediation applied'
+          :'Prepare guarded fix plan';
+    const provider=String(d.provider||'AI pending');
+    const runbook=Array.isArray(i.runbooks)&&i.runbooks.length
+      ?String(i.runbooks[0].procedure)
+      :fixPlan;
+    const planText=runbook.length>95?runbook.slice(0,92)+'…':runbook;
     const recovered=Boolean(i.auto_healed)||/^recovered$/i.test(state);
-    return `<article class="incident ${recovered?'healed':'open'}"><div class="incmeta"><strong>${esc(i.id)} · ${esc(state.toUpperCase())}${severity}</strong><span>${esc(i.timestamp)}</span></div><p><strong>${esc(target)}</strong> · ${esc(i.scenario||'Outage drill')}</p>${steps}<p><strong>Cause:</strong> ${esc(shortCause)}</p><p><strong>${esc(d.action||'pending')}</strong> · ${i.mttr_ms?esc(i.mttr_ms)+' ms':'measuring'} · ${esc(d.provider||'pending')}</p></article>`;
+    return `<article class="incident ${recovered?'healed':'open'}">
+      <div class="incmeta"><strong>${esc(i.id)} · ${esc(state.toUpperCase())}${severity}</strong><span>${esc(i.timestamp)}</span></div>
+      <p><strong>${esc(target)}</strong> · ${esc(i.scenario||'Outage drill')}</p>
+      ${steps}
+      <div class="ai-summary">
+        <div><small>AI evidence</small><span>${esc(evidence)}</span><span class="ai-provider">${esc(provider)}</span></div>
+        <div><small>Simple RCA</small><span>${esc(shortCause)}</span></div>
+        <div><small>Fix plan</small><span>${esc(planText)}</span></div>
+      </div>
+    </article>`;
   }).join('');
 }
 let previewHealth=null;
