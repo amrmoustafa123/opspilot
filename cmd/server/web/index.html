@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OpsPilot — Production Operations</title>
+  <link rel="icon" type="image/svg+xml" href="/opspilot-logo.svg">
   <style>
     :root{--canvas:#f4f6f8;--surface:#fff;--border:#dde3e8;--ink:#17212b;--muted:#667480;--nav:#101820;--nav2:#1a2530;--blue:#1769aa;--green:#16825d;--amber:#9a6700;--red:#b42318}
     *{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:14px}.shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
@@ -21,7 +22,7 @@
     body{background:radial-gradient(circle at top right,#111827 0,#090e14 38%,#080c12 100%);font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
     .shell{display:block;width:100%}
     aside{display:none}
-    .topbar{height:64px;background:rgba(17,24,33,.92);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}.title{color:#f8fafc}.live{color:#86efac}.live i{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.12)}.toplinks a,.outage{height:36px;border-radius:8px;border-color:var(--border);background:#151e29;color:#d8e2ec;box-shadow:0 1px 2px rgba(0,0,0,.22)}.toplinks a:hover,.outage:hover{border-color:#3b4a5b;background:#1a2634}.outage{border-color:rgba(251,113,133,.35);color:#fda4af}
+    .topbar{height:64px;background:rgba(17,24,33,.92);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}.brand-title{display:flex;align-items:center;gap:9px}.brand-title img{width:38px;height:38px;object-fit:contain}.title{color:#f8fafc}.live{color:#86efac}.live i{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.12)}.toplinks a,.outage{height:36px;border-radius:8px;border-color:var(--border);background:#151e29;color:#d8e2ec;box-shadow:0 1px 2px rgba(0,0,0,.22)}.toplinks a:hover,.outage:hover{border-color:#3b4a5b;background:#1a2634}.outage{border-color:rgba(251,113,133,.35);color:#fda4af}
     .build-info{color:#8291a1}.build-info strong{color:#cbd5e1}
     .content{padding:20px}.metric,.guide-step,.severity-bar,.panel{background:var(--surface);border-color:var(--border);border-radius:10px}.metric{background:linear-gradient(145deg,#151e29,#111821);padding:16px 18px}.metric small{color:var(--muted);font-size:12px}.metric strong{color:#f8fafc;font-size:26px}.metric span{color:#86efac}.guide-step{padding:14px 16px}.guide-step strong{color:#dce6f1}.guide-step p{color:#94a3b3}.guide-step b{background:#172538;color:#93c5fd}
     .severity-bar{padding:12px}.severity-bar label{color:#cbd5e1}.severity-bar select{background:#0d141c;border-color:#344254;color:#dbe7f4}.severity-bar select:focus{border-color:#60a5fa;outline-color:rgba(96,165,250,.22)}.severity-bar option{background:#111821;color:#dbe7f4}.severity-bar span{color:#7f8f9f}
@@ -144,7 +145,7 @@
     }
     @media (max-width:480px){
       .topbar{flex-wrap:wrap}
-      .topbar .title{width:100%}
+      .topbar .brand-title{width:100%}
       .toplinks{width:100%;justify-content:space-between}
       .build-info{margin-right:auto;text-align:left}
       .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -159,12 +160,15 @@
 <div class="shell">
   <main>
     <header class="topbar">
-      <div class="title">Operations Overview</div>
+      <div class="brand-title">
+        <img src="/opspilot-logo.svg" alt="OpsPilot logo">
+        <div class="title">Operations Overview</div>
+      </div>
       <div class="toplinks">
         <div class="build-info" title="Running build information">
           <span>Commit <strong id="build-commit">Loading</strong></span>
-          <span id="build-time" class="build-time">Built —</span>
           <span>Uptime <strong id="build-uptime">—</strong></span>
+          <span id="build-time" class="build-time">Built —</span>
         </div>
         <div class="live"><i></i><span id="stream-state">Telemetry connecting</span></div>
         <a class="github-link" href="https://github.com/oceansync/opspilot" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
@@ -357,7 +361,9 @@ function renderPods(pods){
     storeTopology.prepend(routeLabel);
   }
   routeLabel.textContent=storePods.length
-    ?`Load-balanced service · ${runningStorePods}/${storePods.length} ready`
+    ?(storeEndpointHealthy===false
+      ?'Load-balanced service · application unavailable'
+      :`Load-balanced service · ${runningStorePods}/${storePods.length} ready`)
     :'Load-balanced service · no store pods';
 
   const presentNames=new Set(storePods.map(pod=>pod.name));
@@ -393,7 +399,12 @@ function renderPods(pods){
     }
     node.querySelector('.node-icon').innerHTML=topologyIcon('store');
     node.querySelector('.node-copy strong').textContent=pod.display_name||'Store pod '+copy;
-    node.querySelector('.node-copy small').textContent=state+' · NovaStore';
+    node.querySelector('.node-copy small').textContent=
+      storeEndpointHealthy===false?'Unavailable · NovaStore':state+' · NovaStore';
+    if(storeEndpointHealthy===false){
+      node.classList.remove('good');
+      node.classList.add('bad');
+    }
   });
 }
 function renderIncidents(items,stats){
@@ -452,6 +463,23 @@ function renderIncidents(items,stats){
 let previewHealth=null;
 let activeOutages=0;
 let buildUptimeSeconds=0;
+let storeEndpointHealthy=null;
+
+function setStoreEndpointState(isHealthy){
+  storeEndpointHealthy=isHealthy;
+  document.querySelectorAll('#store-topology .store-copy').forEach(node=>{
+    node.classList.toggle('good',isHealthy);
+    node.classList.toggle('bad',!isHealthy);
+    const status=node.querySelector('.node-copy small');
+    if(status)status.textContent=(isHealthy?'Healthy':'Unavailable')+' · NovaStore';
+  });
+  const routeLabel=document.querySelector('#store-topology .route-label');
+  if(routeLabel){
+    routeLabel.textContent=isHealthy
+      ?'Load-balanced service · application healthy'
+      :'Load-balanced service · application unavailable';
+  }
+}
 
 function formatUptime(seconds){
   const value=Math.max(0,Math.floor(Number(seconds)||0));
@@ -509,11 +537,25 @@ async function checkStore(){
       health.database==='connected' &&
       products?.status==='healthy' &&
       Array.isArray(products.products);
+    setStoreEndpointState(isHealthy);
+    const reverseProxyHealthy=healthResponse.ok&&productsResponse.ok;
+    const reverseProxyNode=document.querySelector('[data-component="reverse-proxy"]');
+    if(reverseProxyNode)reverseProxyNode.classList.toggle('bad',!reverseProxyHealthy);
+    const backendHealthy=healthResponse.ok&&productsResponse.ok&&
+      health?.status==='healthy'&&health.database==='connected'&&
+      products?.status==='healthy';
+    const backendNode=document.querySelector('[data-component="backend"]');
+    if(backendNode)backendNode.classList.toggle('bad',!backendHealthy);
     updateStorePreview(isHealthy);
     setCustomerHealth(isHealthy);
     setStoreStatus(isHealthy);
   }catch(e){
     updateStorePreview(false);
+    setStoreEndpointState(false);
+    const reverseProxyNode=document.querySelector('[data-component="reverse-proxy"]');
+    if(reverseProxyNode)reverseProxyNode.classList.add('bad');
+    const backendNode=document.querySelector('[data-component="backend"]');
+    if(backendNode)backendNode.classList.add('bad');
     setCustomerHealth(false);
     setStoreStatus(false);
   }
