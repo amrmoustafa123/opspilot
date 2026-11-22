@@ -28,6 +28,32 @@
     .shopcard{border-color:var(--border);background:#111821}.shopbar{background:#151e29;border-bottom-color:var(--border)}.shopbar strong{color:#dce6f1}.shopstate{color:#86efac}.shopstate.unavailable{color:#fb7185}.shopframe{background:#090e14}.shopactions{border-top-color:var(--border)}.shopactions a{color:#93c5fd}
     .incidents{background:#111821}.incident{border-color:#263240;background:#151e29}.incident.healed{border-left-color:#34d399}.incident.open{border-left-color:#fbbf24}.incmeta strong{color:#dbe7f4}.incmeta span{color:#8291a1}.incident p{color:#9aa8b7}.triage{background:#101720;border-color:#263240}.triage div{color:#9aa8b7}.empty{color:#7f8f9f}
     ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#0b1016}::-webkit-scrollbar-thumb{background:#293746;border-radius:8px;border:2px solid #0b1016}::-webkit-scrollbar-thumb:hover{background:#354658}
+    .topology-node{transition:border-color .35s ease,background .35s ease,box-shadow .35s ease,transform .35s ease,opacity .35s ease}
+    .topology-node .node-status{transition:background .35s ease,box-shadow .35s ease,transform .35s ease}
+    .topology-node.entering{animation:node-enter .55s cubic-bezier(.2,.8,.2,1)}
+    .topology-node.removing{animation:node-delete .38s ease forwards;pointer-events:none}
+    .topology-node.status-changed.bad{animation:node-unavailable .75s ease 2}
+    .topology-node.status-changed.good{animation:node-recovered .75s ease}
+    .topology-node.bad .node-status{animation:status-pulse 1.2s ease-in-out infinite}
+    .topology-node.good .node-status{animation:none}
+    .table tbody tr{animation:row-enter .25s ease}
+    @keyframes node-enter{0%{opacity:0;transform:translateY(12px) scale(.94)}100%{opacity:1;transform:translateY(0) scale(1)}}
+    @keyframes node-delete{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateX(18px) scale(.82)}}
+    @keyframes node-unavailable{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.22)}50%{box-shadow:0 0 0 5px rgba(251,113,133,.16),0 12px 30px rgba(251,113,133,.12);transform:translateX(2px)}}
+    @keyframes node-recovered{0%{box-shadow:0 0 0 0 rgba(52,211,153,.38)}60%{box-shadow:0 0 0 8px rgba(52,211,153,.12)}100%{box-shadow:0 8px 24px rgba(0,0,0,.22)}}
+    @keyframes status-pulse{0%,100%{transform:scale(.85);opacity:.72}50%{transform:scale(1.25);opacity:1}}
+    @keyframes row-enter{from{opacity:.45}to{opacity:1}}
+    .topology-column{position:relative;z-index:2}
+    .topology-column.control-column:before,.topology-column.store-column:before,.topology-column.client-column:before{position:absolute;top:-15px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#7f8f9f;white-space:nowrap}
+    .topology-column.control-column:before{content:"CONTROL PLANE"}
+    .topology-column.store-column:before{content:"NOVA STORE WORKLOAD"}
+    .topology-column.client-column:before{content:"CLIENT"}
+    .topology-column.store-column{height:186px;border:1px dashed #5b7184;border-radius:10px;padding:20px 10px 10px;background:rgba(96,165,250,.025)}
+    .architecture-links{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
+    .architecture-path{fill:none;stroke:#66839a;stroke-width:2;stroke-linecap:round;stroke-dasharray:7 8;animation:architecture-flow 1.2s linear infinite}
+    .architecture-endpoint{fill:#66839a;stroke:#d5e4ee;stroke-width:2}
+    #architecture-arrow path{fill:#66839a}
+    @keyframes architecture-flow{to{stroke-dashoffset:-30}}
     @media(max-width:1050px){.shell{display:block}.layout{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}.topology{grid-template-columns:minmax(118px,.8fr) minmax(190px,1.4fr) minmax(118px,.8fr);gap:12px;padding-inline:16px}}@media(max-width:600px){.content{padding:12px}.topbar{padding:0 12px}.toplinks a{display:none}.metrics{grid-template-columns:1fr}.guide{grid-template-columns:1fr}.severity-bar{align-items:flex-start;flex-wrap:wrap}.severity-select{flex:1}.severity-bar select{width:100%;min-width:0}.severity-bar span{width:100%;margin:4px 0 0}.table th:nth-child(3),.table td:nth-child(3){display:none}.topology{grid-template-columns:88px 1fr 88px;gap:8px;padding:16px 10px}.topology-node{min-height:64px;padding:8px}.node-icon{display:none}.node-copy strong{font-size:11px}}
   </style>
 </head>
@@ -73,13 +99,24 @@
           <div class="panel" id="workloads">
             <div class="panelhead"><h2>Kubernetes workloads</h2><span id="last-update">Last update —</span></div>
             <div class="topology" id="topology" aria-label="Live architecture map">
-              <div class="topology-column">
+              <svg class="architecture-links" viewBox="0 0 1000 230" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <marker id="architecture-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z"></path>
+                  </marker>
+                </defs>
+                <path class="architecture-path" d="M 220 115 C 280 115 305 115 365 115" marker-end="url(#architecture-arrow)"></path>
+                <path class="architecture-path" d="M 635 115 C 700 115 725 115 780 115" marker-end="url(#architecture-arrow)"></path>
+                <circle class="architecture-endpoint" cx="220" cy="115" r="4"></circle>
+                <circle class="architecture-endpoint" cx="780" cy="115" r="4"></circle>
+              </svg>
+              <div class="topology-column control-column">
                 <div class="topology-node control good" id="node-control"><span class="node-icon">OP</span><span class="node-copy"><strong>OpsPilot</strong><small>SRE control plane</small></span><span class="node-status"></span></div>
               </div>
-              <div class="topology-column middle" id="store-topology">
+              <div class="topology-column middle store-column" id="store-topology">
                 <div class="route-label">Load-balanced service · loading pods</div>
               </div>
-              <div class="topology-column">
+              <div class="topology-column client-column">
                 <div class="topology-node customer good" id="node-user"><span class="node-icon">WC</span><span class="node-copy"><strong>Customer</strong><small>Storefront user</small></span><span class="node-status"></span></div>
               </div>
             </div>
@@ -109,8 +146,20 @@ function podType(name){if(name.startsWith('demo-store'))return 'nova-store';if(n
 function setNodeHealth(id,healthy,copy,subtitle){
   const node=document.getElementById(id);
   if(!node)return;
-  node.className=node.className.replace(/\bgood\b|\bbad\b/g,'').trim()+' '+(healthy?'good':'bad');
-  node.innerHTML=`<span class="node-icon">${esc(copy)}</span><span class="node-copy"><strong>${esc(subtitle)}</strong><small>${healthy?'Healthy':'Unavailable'}</small></span><span class="node-status"></span>`;
+  const nextState=healthy?'good':'bad';
+  const oldState=node.classList.contains('bad')?'bad':node.classList.contains('good')?'good':'';
+  node.classList.remove('good','bad','status-changed');
+  node.classList.add(nextState);
+  if(oldState && oldState!==nextState){
+    void node.offsetWidth;
+    node.classList.add('status-changed');
+  }
+  const icon=node.querySelector('.node-icon');
+  const name=node.querySelector('.node-copy strong');
+  const status=node.querySelector('.node-copy small');
+  if(icon)icon.textContent=copy;
+  if(name)name.textContent=subtitle;
+  if(status)status.textContent=healthy?'Healthy':'Unavailable';
 }
 function setCustomerHealth(healthy){
   setNodeHealth('node-user',healthy,'WC','Customer');
@@ -142,17 +191,51 @@ function renderPods(pods){
   const storeTopology=document.getElementById('store-topology');
   const topology=document.getElementById('topology');
   topology.style.height=storePods.length>2?(230+(storePods.length-2)*82)+'px':'230px';
-  if(storePods.length===0){
-    storeTopology.innerHTML='<div class="route-label">Load-balanced service · no store pods</div><div class="topology-node bad"><span class="node-copy"><strong>No storefront pods</strong><small>Unavailable</small></span><span class="node-status"></span></div>';
-  }else{
-    storeTopology.innerHTML=`<div class="route-label">Load-balanced service · ${runningStorePods}/${storePods.length} ready</div>`+storePods.map((pod,index)=>{
-      const healthy=pod.ready===true;
-      const copy=String.fromCharCode(65+index);
-      const readiness=Number.isInteger(pod.ready_containers)&&Number.isInteger(pod.total_containers)?`${pod.ready_containers}/${pod.total_containers} ready`:'Readiness unknown';
-      const state=healthy?'Healthy':pod.phase==='Running'?`Starting · ${readiness}`:(pod.phase||'Unavailable');
-      return `<div class="topology-node store-copy ${healthy?'good':'bad'}"><span class="node-icon">${copy}</span><span class="node-copy"><strong>${esc(pod.display_name||'Store pod '+copy)}</strong><small>${esc(state)}</small></span><span class="node-status"></span></div>`;
-    }).join('');
+  let routeLabel=storeTopology.querySelector('.route-label');
+  if(!routeLabel){
+    routeLabel=document.createElement('div');
+    routeLabel.className='route-label';
+    storeTopology.prepend(routeLabel);
   }
+  routeLabel.textContent=storePods.length
+    ?`Load-balanced service · ${runningStorePods}/${storePods.length} ready`
+    :'Load-balanced service · no store pods';
+
+  const presentNames=new Set(storePods.map(pod=>pod.name));
+  storeTopology.querySelectorAll('[data-pod-name]').forEach(node=>{
+    if(!presentNames.has(node.dataset.podName)){
+      node.classList.remove('status-changed');
+      node.classList.add('removing');
+      setTimeout(()=>node.remove(),380);
+    }
+  });
+
+  storePods.forEach((pod,index)=>{
+    let node=storeTopology.querySelector(`[data-pod-name="${CSS.escape(pod.name)}"]`);
+    const healthy=pod.ready===true;
+    const copy=String.fromCharCode(65+index);
+    const readiness=Number.isInteger(pod.ready_containers)&&Number.isInteger(pod.total_containers)?`${pod.ready_containers}/${pod.total_containers} ready`:'Readiness unknown';
+    const state=healthy?'Healthy':pod.phase==='Running'?`Starting · ${readiness}`:(pod.phase||'Unavailable');
+    if(!node){
+      node=document.createElement('div');
+      node.className='topology-node store-copy entering';
+      node.dataset.podName=pod.name;
+      node.innerHTML='<span class="node-icon"></span><span class="node-copy"><strong></strong><small></small></span><span class="node-status"></span>';
+      storeTopology.appendChild(node);
+      setTimeout(()=>node.classList.remove('entering'),550);
+    }
+    const oldState=node.classList.contains('bad')?'bad':node.classList.contains('good')?'good':'';
+    const nextState=healthy?'good':'bad';
+    node.classList.remove('good','bad','status-changed');
+    node.classList.add(nextState);
+    if(oldState && oldState!==nextState){
+      void node.offsetWidth;
+      node.classList.add('status-changed');
+    }
+    node.querySelector('.node-icon').textContent=copy;
+    node.querySelector('.node-copy strong').textContent=pod.display_name||'Store pod '+copy;
+    node.querySelector('.node-copy small').textContent=state;
+  });
 }
 function renderIncidents(items,stats){
   const inc=Array.isArray(items)?items:[];
