@@ -43,6 +43,7 @@
     @keyframes node-recovered{0%{box-shadow:0 0 0 0 rgba(52,211,153,.38)}60%{box-shadow:0 0 0 8px rgba(52,211,153,.12)}100%{box-shadow:0 8px 24px rgba(0,0,0,.22)}}
     @keyframes status-pulse{0%,100%{transform:scale(.85);opacity:.72}50%{transform:scale(1.25);opacity:1}}
     @keyframes row-enter{from{opacity:.45}to{opacity:1}}
+    .incident{padding:9px 11px}.incident p{margin:3px 0;line-height:1.35}.triage{margin:6px 0;padding:5px 8px}.triage div{padding:3px 0 3px 14px}.triage div:before{top:7px}
     .topology-column{position:relative;z-index:2}
     .topology-column.control-column:before,.topology-column.store-column:before,.topology-column.client-column:before{position:absolute;top:-15px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#7f8f9f;white-space:nowrap}
     .topology-column.control-column:before{content:"CONTROL PLANE"}
@@ -248,13 +249,14 @@ function renderIncidents(items,stats){
   el.innerHTML=inc.map(i=>{
     const d=i.diagnosis||{};
     const timeline=Array.isArray(i.timeline)?i.timeline:[];
-    const steps=timeline.length?`<div class="triage">${timeline.map(s=>`<div>${esc(s)}</div>`).join('')}</div>`:'';
+    const latestTimeline=timeline.slice(-3);
+    const steps=latestTimeline.length?`<div class="triage">${latestTimeline.map(s=>`<div>${esc(s)}</div>`).join('')}</div>`:'';
     const state=i.status|| (i.auto_healed?'RECOVERED':'REMEDIATION BLOCKED');
     const target=i.target_name||friendlyTarget(i.target_pod||'');
     const severity=i.severity?` · ${esc(i.severity)} severity`:'';
-    const scenario=i.scenario?`<p><strong>Drill:</strong> ${esc(i.scenario)}</p>`:'';
-    const summary=i.auto_healed?'The shop stopped, OpsPilot identified it, replaced the failed copy, and confirmed the shop was usable again.':'The outage was observed, but the remediation did not complete or its replacement pod did not reach verified readiness.';
-    return `<article class="incident ${i.auto_healed?'healed':'open'}"><div class="incmeta"><strong>${esc(i.id)} · ${esc(state.toUpperCase())}${severity}</strong><span>${esc(i.timestamp)}</span></div><p><strong>What happened:</strong> ${esc(summary)}</p>${scenario}<p><strong>Shop copy:</strong> ${esc(target)}</p>${steps}<p><strong>Likely cause:</strong> ${esc(d.root_cause||'Analyzing live pod telemetry…')}</p><p><strong>Diagnosis mode:</strong> ${esc(d.provider||'pending')}</p><p><strong>Automatic action:</strong> ${esc(d.action||'pending')} · Recovery in ${i.mttr_ms?esc(i.mttr_ms)+' ms':'measuring'}</p></article>`;
+    const cause=String(d.root_cause||'Analyzing telemetry');
+    const shortCause=cause.length>92?cause.slice(0,89)+'…':cause;
+    return `<article class="incident ${i.auto_healed?'healed':'open'}"><div class="incmeta"><strong>${esc(i.id)} · ${esc(state.toUpperCase())}${severity}</strong><span>${esc(i.timestamp)}</span></div><p><strong>${esc(target)}</strong> · ${esc(i.scenario||'Outage drill')}</p>${steps}<p><strong>Cause:</strong> ${esc(shortCause)}</p><p><strong>${esc(d.action||'pending')}</strong> · ${i.mttr_ms?esc(i.mttr_ms)+' ms':'measuring'} · ${esc(d.provider||'pending')}</p></article>`;
   }).join('');
 }
 async function checkStore(){
