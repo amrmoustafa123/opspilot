@@ -43,6 +43,10 @@ type App struct {
 }
 
 func main() {
+	if component := envOr("COMPONENT", ""); component != "" {
+		serveComponent(component)
+		return
+	}
 	dbPath := envOr("DATABASE_PATH", "./data/store.sqlite")
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
 		log.Fatal(err)
@@ -129,12 +133,12 @@ func (a *App) health(w http.ResponseWriter, r *http.Request) {
 	var orders int
 	_ = a.db.QueryRow("SELECT COUNT(*) FROM orders").Scan(&orders)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"status": "healthy",
-		"database": "connected",
-		"cache": "active",
+		"status":         "healthy",
+		"database":       "connected",
+		"cache":          "active",
 		"uptime_seconds": int64(time.Since(a.startedAt).Seconds()),
-		"products": products,
-		"orders": orders,
+		"products":       products,
+		"orders":         orders,
 	})
 }
 
@@ -195,7 +199,11 @@ func (a *App) checkout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var total int64
-	type line struct{ id string; qty int; price int64 }
+	type line struct {
+		id    string
+		qty   int
+		price int64
+	}
 	lines := make([]line, 0, len(req.Items))
 	for _, item := range req.Items {
 		if item.Qty < 1 {
@@ -253,6 +261,47 @@ func (a *App) crash(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(150 * time.Millisecond)
 		os.Exit(1)
 	}()
+}
+
+func serveComponent(component string) {
+	startedAt := time.Now()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":         "healthy",
+			"component":      component,
+			"uptime_seconds": int64(time.Since(startedAt).Seconds()),
+		})
+	})
+	mux.HandleFunc("/crash", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte("component unavailable"))
+		go func() {
+			time.Sleep(150 * time.Millisecond)
+			os.Exit(1)
+		}()
+	})
+	if component == "frontend" {
+		web, err := fs.Sub(webFiles, "web")
+		if err == nil {
+			mux.Handle("/", http.FileServer(http.FS(web)))
+		} else {
+			mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "frontend assets unavailable"})
+			})
+		}
+		addr := envOr("APP_ADDR", ":8081")
+		log.Printf("Fieldworks frontend listening on %s", addr)
+		log.Fatal(http.ListenAndServe(addr, withSecurityHeaders(mux)))
+		return
+	}
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"component": component, "status": "healthy"})
+	})
+
+	addr := envOr("APP_ADDR", ":8081")
+	log.Printf("Fieldworks component %s listening on %s", component, addr)
+	log.Fatal(http.ListenAndServe(addr, withSecurityHeaders(mux)))
 }
 
 func (a *App) readCache(key string) ([]byte, bool) {

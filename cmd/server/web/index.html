@@ -31,6 +31,8 @@
     .incidents{background:#111821}.incident{border-color:#263240;background:#151e29}.incident.healed{border-left-color:#34d399}.incident.open{border-left-color:#fbbf24}.incmeta strong{color:#dbe7f4}.incmeta span{color:#8291a1}.incident p{color:#9aa8b7}.triage{background:#101720;border-color:#263240}.triage div{color:#9aa8b7}.empty{color:#7f8f9f}
     .ai-summary{display:grid;grid-template-columns:.8fr 1.35fr 1.35fr;gap:6px;margin:8px 0}.ai-summary div{min-width:0;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#101720}.ai-summary small{display:block;margin-bottom:3px;color:#8291a1;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}.ai-summary span{display:block;color:#cbd5e1;font-size:11px;line-height:1.35}.ai-provider{color:#93c5fd!important;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
     .try-demo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin-bottom:12px}.try-demo-copy{min-width:230px}.try-demo-copy strong{display:block;color:#edf4fb;font-size:14px}.try-demo-copy span{display:block;margin-top:3px;color:#94a3b3;font-size:12px}.try-demo-controls{display:flex;align-items:center;gap:8px}.try-demo-controls select{height:36px;min-width:220px}.try-demo-controls .outage{height:36px}
+    .chaos-toggle{display:flex;align-items:center;gap:7px;color:#cbd5e1;font-size:11px;white-space:nowrap}.chaos-toggle input{accent-color:#fb7185}
+    .service-map{margin:10px 14px 14px;padding:12px;border:1px solid #263240;border-radius:8px;background:#0d141c}    .service-map-title{display:flex;justify-content:space-between;margin-bottom:10px;color:#8291a1;font-size:10px;text-transform:uppercase;letter-spacing:.08em}.service-tree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.service-group{min-width:0}.service-node{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:38px;margin-bottom:6px;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#151e29;color:#cbd5e1;font-size:11px}.service-node:last-child{margin-bottom:0}.service-node span:last-child{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.12);flex:0 0 auto}.service-node.bad{border-color:#9f4456;background:#21151a}.service-node.bad span:last-child{background:#fb7185;box-shadow:0 0 0 3px rgba(251,113,133,.12)}
     .incident-progress{margin:8px 0;padding:7px 9px;border-radius:6px;background:#101720;color:#a9bac7;font-size:11px}.incident p{margin:4px 0}
     .ai-summary.simple{grid-template-columns:.8fr 1.35fr 1.35fr}
     ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#0b1016}::-webkit-scrollbar-thumb{background:#293746;border-radius:8px;border:2px solid #0b1016}::-webkit-scrollbar-thumb:hover{background:#354658}
@@ -107,6 +109,7 @@
       .severity-bar select{width:100%;min-width:0}
       .severity-bar>span{width:100%;margin:0;font-size:11px}
       .try-demo{align-items:flex-start;flex-direction:column}.try-demo-controls{width:100%;align-items:stretch}.try-demo-controls select{flex:1;min-width:0}.try-demo-controls .outage{white-space:nowrap}
+      .service-map{margin:10px}.service-tree{grid-template-columns:repeat(2,minmax(0,1fr))}
       .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
       .metric{padding:12px;min-width:0}
       .metric strong{font-size:21px}
@@ -183,6 +186,7 @@
             <option value="critical">Large — storefront mostly down</option>
             <option value="catastrophic">Large — all copies fail</option>
           </select>
+          <label class="chaos-toggle"><input id="auto-chaos" type="checkbox"> AI chaos</label>
           <button class="outage" id="chaos-btn" onclick="simulateOutage()">Simulate outage</button>
         </div>
       </section>
@@ -219,6 +223,15 @@
                 <div class="topology-node customer good" id="node-user"><span class="node-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.7-4 3-6 6.5-6s5.8 2 6.5 6"/></svg></span><span class="node-copy"><strong>Customer</strong><small>Storefront user</small></span><span class="node-status"></span></div>
               </div>
             </div>
+            <div class="service-map" aria-label="NovaStore system components">
+              <div class="service-map-title"><span>System design</span><span>Live pods</span></div>
+              <div class="service-tree" id="service-tree">
+                <div class="service-group"><div class="service-node" data-component="reverse-proxy"><span>Reverse proxy</span><span></span></div></div>
+                <div class="service-group"><div class="service-node" data-component="frontend"><span>Frontend</span><span></span></div><div class="service-node" data-component="backend"><span>Backend API</span><span></span></div></div>
+                <div class="service-group"><div class="service-node" data-component="cart"><span>Cart</span><span></span></div><div class="service-node" data-component="payment"><span>Payment</span><span></span></div></div>
+                <div class="service-group"><div class="service-node" data-component="redis"><span>Redis cache</span><span></span></div><div class="service-node" data-component="postgres"><span>PostgreSQL</span><span></span></div></div>
+              </div>
+            </div>
             <table class="table">
               <thead><tr><th>Running copy</th><th>Status</th><th>Restarts</th><th>System</th></tr></thead>
               <tbody id="pod-table"><tr><td colspan="4" style="color:#667480">Loading telemetry…</td></tr></tbody>
@@ -250,7 +263,7 @@ function topologyIcon(type){
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="4" width="17" height="5" rx="2"/><rect x="3.5" y="15" width="17" height="5" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h7M11 17.5h7"/></svg>';
 }
 function friendlyTarget(value){return value ? 'NovaStore shop copy' : 'NovaStore shop'}
-function podType(name){if(name.startsWith('demo-store'))return 'nova-store';if(name.startsWith('opspilot'))return 'control-plane';return 'system'}
+function podType(name){if(name.startsWith('demo-store'))return 'nova-store';if(name.startsWith('opspilot'))return 'control-plane';if(name.startsWith('frontend'))return 'frontend';if(name.startsWith('cart'))return 'cart';if(name.startsWith('payment'))return 'payment';if(name.startsWith('redis'))return 'redis';if(name.startsWith('postgres'))return 'postgres';if(name.startsWith('reverse-proxy'))return 'reverse-proxy';return 'system'}
 function setNodeHealth(id,healthy,copy,subtitle,serviceType){
   const node=document.getElementById(id);
   if(!node)return;
@@ -316,6 +329,22 @@ function renderPods(pods){
   }).join(''):'<tr><td colspan="4" style="color:#667480">No workloads observed</td></tr>';
   const controlPods=list.filter(p=>p.name && p.name.startsWith('opspilot'));
   setNodeHealth('node-control',controlPods.some(p=>p.ready),'GO','OpsPilot','Go control plane');
+  const componentPrefixes={
+    'reverse-proxy':'reverse-proxy',
+    frontend:'frontend',
+    backend:'demo-store',
+    cart:'cart',
+    payment:'payment',
+    redis:'redis',
+    postgres:'postgres'
+  };
+  Object.entries(componentPrefixes).forEach(([component,prefix])=>{
+    const componentPods=list.filter(p=>p.name&&p.name.startsWith(prefix));
+    const node=document.querySelector(`[data-component="${component}"]`);
+    if(!node)return;
+    const healthy=componentPods.length>0&&componentPods.every(p=>p.ready);
+    node.classList.toggle('bad',!healthy);
+  });
   const storeTopology=document.getElementById('store-topology');
   const topology=document.getElementById('topology');
   topology.style.height='auto';
@@ -404,18 +433,18 @@ function renderIncidents(items,stats){
       ?`Read pod logs + ${eventCount} Kubernetes event${eventCount===1?'':'s'}`
       :'Reading pod logs and Kubernetes events';
     const progress=recovered
-      ?'Recovered — NovaStore is healthy'
+      ?'Repair AI recovered the component — service is healthy'
       :investigating
-        ?(d.action?'AI analysis complete — applying a safe fix':'AI is reading logs and finding the cause')
+        ?(d.action?'Observer AI found the cause · Repair AI is applying a safe fix':'Observer AI is reading logs · finding the cause')
         :'Remediation needs review';
     return `<article class="incident ${recovered?'healed':'open'}">
       <div class="incmeta"><strong>${esc(severity||'Outage')} · ${esc(recovered?'Recovered':state)}</strong><span>${esc(i.timestamp)}</span></div>
       <p><strong>${esc(target)}</strong> · ${esc(i.scenario||'NovaStore outage')}</p>
       <div class="incident-progress">${esc(progress)}</div>
       <div class="ai-summary simple">
-        <div><small>AI evidence</small><span>${esc(evidence)}</span><span class="ai-provider">${esc(provider)}</span></div>
-        <div><small>AI analysis</small><span>${esc(shortReasoning)}</span></div>
-        <div><small>Fix plan</small><span>${esc(planText)}</span></div>
+        <div><small>Observer AI evidence</small><span>${esc(evidence)}</span><span class="ai-provider">${esc(provider)}</span></div>
+        <div><small>Observer AI analysis</small><span>${esc(shortReasoning)}</span></div>
+        <div><small>Repair AI fix plan</small><span>${esc(planText)}</span></div>
       </div>
     </article>`;
   }).join('');
@@ -547,12 +576,18 @@ function connectSSE(){
   };
   es.onerror=()=>document.getElementById('stream-state').textContent='Reconnecting';
 }
-connectSSE();loadBuildInfo();checkStore();setInterval(checkStore,1000);
+connectSSE();loadBuildInfo();checkStore();setInterval(checkStore,4000);
 setInterval(()=>{
   buildUptimeSeconds++;
   document.getElementById('build-uptime').textContent=formatUptime(buildUptimeSeconds);
 },1000);
 setInterval(loadBuildInfo,30000);
+setInterval(()=>{
+  const enabled=document.getElementById('auto-chaos')?.checked;
+  if(enabled&&!document.querySelector('.outage[aria-busy=\"true\"]')){
+    simulateOutage();
+  }
+},45000);
 </script>
 </body>
 </html>

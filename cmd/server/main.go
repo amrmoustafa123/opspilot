@@ -65,6 +65,52 @@ var outageScenarios = []struct {
 	{"Catastrophic", "Complete NovaStore outage", "The storefront has no healthy shop copies", 2},
 }
 
+func podComponentName(name string) string {
+	switch {
+	case strings.HasPrefix(name, "opspilot"):
+		return "OpsPilot"
+	case strings.HasPrefix(name, "reverse-proxy"):
+		return "Reverse Proxy"
+	case strings.HasPrefix(name, "frontend"):
+		return "Frontend"
+	case strings.HasPrefix(name, "demo-store"):
+		return "Backend"
+	case strings.HasPrefix(name, "cart"):
+		return "Cart"
+	case strings.HasPrefix(name, "payment"):
+		return "Payment"
+	case strings.HasPrefix(name, "redis"):
+		return "Redis"
+	case strings.HasPrefix(name, "postgres"):
+		return "Postgres"
+	default:
+		return "Workload"
+	}
+}
+
+func podComponentPrefix(name string) string {
+	switch podComponentName(name) {
+	case "OpsPilot":
+		return "opspilot"
+	case "Reverse Proxy":
+		return "reverse-proxy"
+	case "Frontend":
+		return "frontend"
+	case "Backend":
+		return "demo-store"
+	case "Cart":
+		return "cart"
+	case "Payment":
+		return "payment"
+	case "Redis":
+		return "redis"
+	case "Postgres":
+		return "postgres"
+	default:
+		return ""
+	}
+}
+
 func loadIncidentHistory(path string) {
 	payload, err := os.ReadFile(path)
 	if err != nil {
@@ -100,9 +146,6 @@ func reconcileRecoveredIncidents(pods []k8s.PodStatus) bool {
 			readyStorePods++
 		}
 	}
-	if readyStorePods < 2 {
-		return false
-	}
 
 	changed := false
 	incidentsMu.Lock()
@@ -111,16 +154,25 @@ func reconcileRecoveredIncidents(pods []k8s.PodStatus) bool {
 		if incident.AutoHealed || strings.EqualFold(incident.Status, "Recovered") {
 			continue
 		}
-		targetReady := false
+		prefix := podComponentPrefix(incident.TargetPod)
+		if prefix == "demo-store" && readyStorePods < 2 {
+			continue
+		}
 		targetPresent := false
+		replacementReady := false
 		for _, pod := range pods {
 			if pod.Name == incident.TargetPod {
 				targetPresent = true
-				targetReady = pod.Ready
-				break
+				replacementReady = pod.Ready
+			}
+			if prefix != "" && strings.HasPrefix(pod.Name, prefix) && pod.Ready {
+				replacementReady = true
 			}
 		}
-		if targetPresent && !targetReady {
+		if targetPresent && !replacementReady {
+			continue
+		}
+		if prefix != "" && !replacementReady {
 			continue
 		}
 
@@ -228,7 +280,7 @@ func main() {
 			return
 		}
 
-		ticker := time.NewTicker(500 * time.Millisecond)
+		ticker := time.NewTicker(1500 * time.Millisecond)
 		defer ticker.Stop()
 
 		sendSnapshot := func() {
@@ -301,6 +353,17 @@ func main() {
 				}
 			}
 		}
+		if requested == "random" || requested == "" {
+			var componentPods []string
+			for _, p := range pods {
+				if p.Phase == "Running" && podComponentName(p.Name) != "Workload" {
+					componentPods = append(componentPods, p.Name)
+				}
+			}
+			if len(componentPods) > 0 {
+				targets = []string{componentPods[rand.Intn(len(componentPods))]}
+			}
+		}
 		target := ""
 		if len(targets) > 0 {
 			target = targets[0]
@@ -329,7 +392,9 @@ func main() {
 		// 1. Actually crash the live NovaStore container via HTTP /crash
 		client := &http.Client{Timeout: 2 * time.Second}
 		for i := 0; i < len(targets); i++ {
-			_, _ = client.Post("http://demo-store-svc/crash", "text/plain", nil)
+			if strings.HasPrefix(targets[i], "demo-store") {
+				_, _ = client.Post("http://demo-store-svc/crash", "text/plain", nil)
+			}
 		}
 		time.Sleep(350 * time.Millisecond)
 
@@ -355,8 +420,8 @@ func main() {
 		for i := range incidents {
 			if incidents[i].ID == incID {
 				incidents[i].Timeline = append(incidents[i].Timeline,
-					fmt.Sprintf("AI read pod logs and %d Kubernetes event(s)", len(events)),
-					"AI correlated telemetry with matched runbooks",
+					fmt.Sprintf("Observer AI read %s logs and %d Kubernetes event(s)", podComponentName(target), len(events)),
+					"Observer AI correlated telemetry with matched runbooks",
 				)
 			}
 		}
@@ -371,7 +436,8 @@ func main() {
 		for i := range incidents {
 			if incidents[i].ID == incID {
 				incidents[i].Timeline = append(incidents[i].Timeline,
-					"AI completed RCA and prepared a fix plan",
+					"Repair AI completed RCA and prepared a fix plan",
+					fmt.Sprintf("Repair AI selected %s action", diag.Action),
 				)
 			}
 		}
@@ -401,23 +467,27 @@ func main() {
 
 		if healed {
 			replacementReady := false
+			prefix := podComponentPrefix(target)
 			for i := 0; i < 20; i++ {
 				time.Sleep(250 * time.Millisecond)
 				pods, listErr := k8sClient.ListPods(ctx, "default")
 				if listErr != nil {
 					continue
 				}
-				runningNewPod := false
+				runningReplacement := false
 				runningStorePods := 0
 				for _, pod := range pods {
 					if strings.HasPrefix(pod.Name, "demo-store") && pod.Ready {
 						runningStorePods++
 						if pod.Name != target {
-							runningNewPod = true
+							runningReplacement = true
 						}
 					}
+					if prefix != "" && strings.HasPrefix(pod.Name, prefix) && pod.Ready && pod.Name != target {
+						runningReplacement = true
+					}
 				}
-				if runningNewPod && runningStorePods >= 2 {
+				if runningReplacement && (prefix != "demo-store" || runningStorePods >= 2) {
 					replacementReady = true
 					break
 				}
