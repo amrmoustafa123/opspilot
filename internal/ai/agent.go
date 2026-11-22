@@ -13,6 +13,19 @@ import (
 	"strings"
 )
 
+const geminiModel = "gemini-3.5-flash"
+
+func redactGeminiError(err error) error {
+	if err == nil {
+		return nil
+	}
+	message := err.Error()
+	if apiKey := geminiAPIKey(); apiKey != "" {
+		message = strings.ReplaceAll(message, apiKey, "[REDACTED]")
+	}
+	return fmt.Errorf("Gemini request failed: %s", strings.Split(message, "?key=")[0])
+}
+
 type Diagnosis struct {
 	RootCause string `json:"root_cause"`
 	Action    string `json:"action"` // Guardrailed: "restart_pod" | "scale_up" | "none"
@@ -118,12 +131,12 @@ Do not invent components, credentials, external dependencies, or destructive act
 		"contents":         []map[string]any{{"parts": []map[string]string{{"text": prompt}}}},
 		"generationConfig": map[string]any{"responseMimeType": "application/json"},
 	})
-	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey
+	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/" + geminiModel + ":generateContent?key=" + apiKey
 	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return OutagePlan{}, err
+		return OutagePlan{}, redactGeminiError(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -152,6 +165,38 @@ Do not invent components, credentials, external dependencies, or destructive act
 	if err := json.Unmarshal([]byte(text), &plan); err != nil {
 		return OutagePlan{}, fmt.Errorf("Gemini outage generation returned invalid JSON")
 	}
+	severity := strings.TrimSpace(plan.Severity)
+	severityLower := strings.ToLower(severity)
+	switch {
+	case strings.Contains(severityLower, "catastrophic"):
+		severity = "Catastrophic"
+	case strings.Contains(severityLower, "critical"):
+		severity = "Critical"
+	case strings.Contains(severityLower, "major"):
+		severity = "Major"
+	case strings.Contains(severityLower, "moderate"):
+		severity = "Moderate"
+	case strings.Contains(severityLower, "minor"):
+		severity = "Minor"
+	}
+	plan.Severity = severity
+	scenarioLower := strings.ToLower(strings.TrimSpace(plan.Scenario))
+	switch {
+	case strings.Contains(scenarioLower, "complete novastore outage"), strings.Contains(scenarioLower, "complete nova store outage"):
+		plan.Scenario = "Complete NovaStore outage"
+	case strings.Contains(scenarioLower, "region-level"), strings.Contains(scenarioLower, "region level"), strings.Contains(scenarioLower, "service degradation"):
+		plan.Scenario = "Region-level service degradation"
+	case strings.Contains(scenarioLower, "replica failure"), strings.Contains(scenarioLower, "replica"):
+		plan.Scenario = "NovaStore replica failure"
+	case strings.Contains(scenarioLower, "panic"), strings.Contains(scenarioLower, "checkout process"):
+		plan.Scenario = "Checkout process panic"
+	case strings.Contains(scenarioLower, "slow checkout"), strings.Contains(scenarioLower, "slow response"):
+		plan.Scenario = "Slow checkout response"
+	}
+	targetLower := strings.ToLower(strings.TrimSpace(plan.Target))
+	if targetLower == "demo-store" || targetLower == "demo store" || targetLower == "novastore" || targetLower == "nova-store" {
+		plan.Target = "demo-store"
+	}
 	allowed := map[string]bool{
 		"Slow checkout response":           true,
 		"Checkout process panic":           true,
@@ -166,7 +211,7 @@ Do not invent components, credentials, external dependencies, or destructive act
 	if !severityAllowed[plan.Severity] {
 		return OutagePlan{}, fmt.Errorf("Gemini outage plan used an unsupported severity")
 	}
-	plan.Provider = "gemini-2.5-flash"
+	plan.Provider = geminiModel
 	return plan, nil
 }
 
@@ -250,13 +295,14 @@ func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(s
 		},
 	})
 
-	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=" + apiKey
+	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/" + geminiModel + ":streamGenerateContent?alt=sse&key=" + apiKey
 	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return Diagnosis{RootCause: "LLM request failed", Action: "none", Reasoning: err.Error(), Provider: "gemini-error"}
+		safeErr := redactGeminiError(err)
+		return Diagnosis{RootCause: "LLM request failed", Action: "none", Reasoning: safeErr.Error(), Provider: "gemini-error"}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -329,7 +375,7 @@ func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(s
 	if strings.TrimSpace(diag.RootCause) == "" {
 		return Diagnosis{RootCause: "Gemini returned no diagnosis", Action: "none", Reasoning: "Missing root_cause in structured response", Provider: "gemini-error"}
 	}
-	diag.Provider = "gemini-2.5-flash"
+	diag.Provider = geminiModel
 
 	if strings.TrimSpace(diag.What) == "" {
 		contextDiag := fallbackDiagnosis(telemetry)

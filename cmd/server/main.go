@@ -66,6 +66,22 @@ func publishTelemetry() {
 	})
 }
 
+func isCriticalSystemFailure(attributes map[string]any) bool {
+	text := strings.ToLower(fmt.Sprint(attributes))
+	for _, marker := range []string{
+		"disk pressure", "disk full", "out of disk",
+		"out of memory", "oomkilled", "oom killed",
+		"crashloopbackoff", "liveness probe failed",
+		"readiness probe failed", "container cannot start",
+		"node not ready", "panic:",
+	} {
+		if strings.Contains(text, marker) {
+			return true
+		}
+	}
+	return false
+}
+
 func sendDiscordAlert(title, description string) {
 	webhook := strings.TrimSpace(os.Getenv("DISCORD_WEBHOOK_URL"))
 	if webhook == "" {
@@ -465,8 +481,10 @@ func main() {
 			return
 		}
 		sendOTLPLog("browser_error", payload)
-		message, _ := json.Marshal(payload)
-		sendDiscordAlert("OpsPilot: browser error", fmt.Sprintf("A browser error was reported.\n\n```json\n%s\n```", message))
+		if isCriticalSystemFailure(payload) {
+			message, _ := json.Marshal(payload)
+			sendDiscordAlert("OpsPilot: critical system failure", fmt.Sprintf("A critical system failure was reported.\n\n```json\n%s\n```", message))
+		}
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("/api/incidents", func(w http.ResponseWriter, r *http.Request) {
@@ -658,10 +676,6 @@ func main() {
 				if err := saveIncidentHistory("./data/incidents.json"); err != nil {
 					log.Printf("could not persist AI outage generation failure: %v", err)
 				}
-				sendDiscordAlert(
-					"OpsPilot: AI outage generation failed",
-					fmt.Sprintf("Gemini could not generate an outage plan.\n\n**Reason:** %s", failure),
-				)
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusServiceUnavailable)
 				_ = json.NewEncoder(w).Encode(map[string]string{"error": failure})
@@ -931,19 +945,6 @@ func main() {
 			inc.Timeline = append(inc.Timeline,
 				"Remediation blocked",
 				"No replacement pod reached verified ready state",
-			)
-			reason := "No replacement pod reached verified ready state"
-			if diag.Provider == "gemini-error" {
-				reason = diag.Reasoning
-				if reason == "" {
-					reason = diag.RootCause
-				}
-			} else if diag.Action == "none" {
-				reason = "Policy guardrail blocked the Gemini recovery action"
-			}
-			sendDiscordAlert(
-				"OpsPilot: outage recovery failed",
-				fmt.Sprintf("**Incident:** %s — %s\n**Target:** %s\n**Reason:** %s", inc.ID, inc.Scenario, k8s.HumanPodName(inc.TargetPod), reason),
 			)
 		}
 
