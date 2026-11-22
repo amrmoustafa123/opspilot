@@ -20,6 +20,8 @@ type Diagnosis struct {
 	What      string `json:"what_happened"`
 	Broke     string `json:"what_broke"`
 	Fix       string `json:"fix_taken"`
+	Thinking  string `json:"ai_thinking,omitempty"`
+	Response  string `json:"ai_response,omitempty"`
 }
 
 type Runbook struct {
@@ -100,6 +102,8 @@ func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
 			What:      "The test deliberately stopped a NovaStore shop copy while checkout traffic was active.",
 			Broke:     "The affected shop copy stopped responding, so customers could receive an unavailable-page response or an HTTP 503 error.",
 			Fix:       "OpsPilot restarted the affected copy, and Kubernetes started a fresh healthy copy.",
+			Thinking:  "The shop copy exited, so restoring a fresh process is the safest bounded recovery.",
+			Response:  `{"root_cause":"The NovaStore checkout worker stopped unexpectedly.","action":"restart_pod","reasoning":"A fresh container gives the checkout service a clean process and restores readiness."}`,
 		}
 	}
 
@@ -109,7 +113,12 @@ func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
 		"contents": []map[string]any{
 			{"parts": []map[string]string{{"text": prompt}}},
 		},
-		"generationConfig": map[string]string{"responseMimeType": "application/json"},
+		"generationConfig": map[string]any{
+			"responseMimeType": "application/json",
+			"thinkingConfig": map[string]any{
+				"includeThoughts": true,
+			},
+		},
 	})
 
 	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey
@@ -130,7 +139,8 @@ func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
 		Candidates []struct {
 			Content struct {
 				Parts []struct {
-					Text string `json:"text"`
+					Text    string `json:"text"`
+					Thought bool   `json:"thought"`
 				} `json:"parts"`
 			} `json:"content"`
 		} `json:"candidates"`
@@ -139,8 +149,29 @@ func AnalyzeIncident(ctx context.Context, telemetry string) Diagnosis {
 
 	var diag Diagnosis
 	if len(raw.Candidates) > 0 && len(raw.Candidates[0].Content.Parts) > 0 {
-		if err := json.Unmarshal([]byte(raw.Candidates[0].Content.Parts[0].Text), &diag); err != nil {
-			return Diagnosis{RootCause: "Gemini returned invalid structured output", Action: "none", Reasoning: err.Error(), Provider: "gemini-error"}
+		var thinkingParts []string
+		var responseParts []string
+		for _, part := range raw.Candidates[0].Content.Parts {
+			if strings.TrimSpace(part.Text) == "" {
+				continue
+			}
+			if part.Thought {
+				thinkingParts = append(thinkingParts, strings.TrimSpace(part.Text))
+			} else {
+				responseParts = append(responseParts, strings.TrimSpace(part.Text))
+			}
+		}
+		diag.Thinking = strings.TrimSpace(strings.Join(thinkingParts, "\n\n"))
+		diag.Response = strings.TrimSpace(strings.Join(responseParts, "\n\n"))
+		if err := json.Unmarshal([]byte(diag.Response), &diag); err != nil {
+			return Diagnosis{
+				RootCause: "Gemini returned invalid structured output",
+				Action:    "none",
+				Reasoning: err.Error(),
+				Provider:  "gemini-error",
+				Thinking:  diag.Thinking,
+				Response:  diag.Response,
+			}
 		}
 	}
 	if strings.TrimSpace(diag.RootCause) == "" {

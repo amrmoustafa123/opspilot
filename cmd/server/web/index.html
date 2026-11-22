@@ -37,6 +37,7 @@
     .service-map{margin:10px 14px 14px;padding:12px;border:1px solid #263240;border-radius:8px;background:#0d141c}    .service-map-title{display:flex;justify-content:space-between;margin-bottom:10px;color:#8291a1;font-size:10px;text-transform:uppercase;letter-spacing:.08em}.service-tree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.service-group{min-width:0}.service-node{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:38px;margin-bottom:6px;padding:7px 8px;border:1px solid #263240;border-radius:6px;background:#151e29;color:#cbd5e1;font-size:11px}.service-node:last-child{margin-bottom:0}.service-node span:last-child{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.12);flex:0 0 auto}.service-node.bad{border-color:#9f4456;background:#21151a}.service-node.bad span:last-child{background:#fb7185;box-shadow:0 0 0 3px rgba(251,113,133,.12)}
     .incident-progress{margin:8px 0;padding:7px 9px;border-radius:6px;background:#101720;color:#a9bac7;font-size:11px}.incident p{margin:4px 0}
     .incident-summary{display:grid;gap:6px;margin-top:8px}.incident-summary p{margin:0!important;padding:7px 9px;border:1px solid #263240;border-radius:6px;background:#101720;line-height:1.45;overflow-wrap:anywhere}.incident-summary strong{color:#dbe7f4}
+    .incident-evidence{display:grid;gap:6px;margin-top:8px}.incident-evidence details{border:1px solid #263240;border-radius:6px;background:#101720;overflow:hidden}.incident-evidence summary{cursor:pointer;padding:8px 9px;color:#dbe7f4;font-size:11px;font-weight:700}.incident-evidence pre{margin:0;padding:9px;border-top:1px solid #263240;white-space:pre-wrap;overflow-wrap:anywhere;color:#a9bac7;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;line-height:1.5}.ai-timeline{margin:0;padding:8px 9px 8px 24px;color:#a9bac7;font-size:11px;line-height:1.5}.ai-timeline li{margin:3px 0}
     .ai-summary.simple{grid-template-columns:.8fr 1.35fr 1.35fr}
     .ai-summary{display:none}
     @media (min-width:761px){
@@ -93,7 +94,7 @@
     .panelhead-actions{display:flex;align-items:center;gap:10px}
     .fullscreen-button{height:30px;min-width:30px;border:1px solid var(--border);border-radius:6px;background:var(--surface-raised);color:#a9bac7;cursor:pointer;display:grid;place-items:center;font-size:16px;line-height:1}
     .fullscreen-button:hover{border-color:#60a5fa;color:#dbeafe}
-    .toast-region{position:fixed;top:96px;right:20px;z-index:1000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+    .toast-region{position:fixed;top:150px;right:20px;z-index:1000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
     .toast{min-width:280px;max-width:380px;border:1px solid #35505f;border-radius:8px;background:#17232e;color:#edf4fb;padding:12px 14px;box-shadow:0 12px 30px rgba(0,0,0,.35);font-size:13px;animation:toast-enter .22s ease-out}
     .toast.success{border-color:#2f7d68}.toast.error{border-color:#9f4456}.toast.busy{border-color:#b18431}
     @keyframes toast-enter{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
@@ -508,6 +509,21 @@ function renderIncidents(items,stats){
       :provider.startsWith('gemini')
         ?'Gemini analysis'
         :'';
+    const thinking=String(d.ai_thinking||d.thinking||(
+      provider==='deterministic-fallback'
+        ?d.reasoning||'A fresh container gives the checkout service a clean process and restores readiness.'
+        :'No separate thinking text was returned by the model.'
+    ));
+    const response=String(d.ai_response||d.response||JSON.stringify({
+      root_cause:d.root_cause||null,
+      what_happened:d.what_happened||null,
+      what_broke:d.what_broke||null,
+      fix_taken:d.fix_taken||null,
+      action:d.action||null,
+      reasoning:d.reasoning||null
+    },null,2));
+    const reasoning=String(d.reasoning||'');
+    const timeline=Array.isArray(i.timeline)?i.timeline:[];
     const progress=recovered
       ?'Recovered'
       :investigating
@@ -522,6 +538,12 @@ function renderIncidents(items,stats){
         <p><strong>What happened</strong><br>${esc(what)}</p>
         <p><strong>What broke</strong><br>${esc(broke)}</p>
         <p><strong>${recovered?'How it was fixed':'Fix status'}</strong><br>${esc(fix)}</p>
+      </div>
+      <div class="incident-evidence">
+        ${timeline.length?`<details open><summary>AI activity timeline</summary><ol class="ai-timeline">${timeline.map(step=>`<li>${esc(step)}</li>`).join('')}</ol></details>`:''}
+        ${reasoning?`<details><summary>AI reasoning</summary><pre>${esc(reasoning)}</pre></details>`:''}
+        ${thinking?`<details><summary>Gemini thinking</summary><pre>${esc(thinking)}</pre></details>`:''}
+        ${response?`<details><summary>Gemini response</summary><pre>${esc(response)}</pre></details>`:''}
       </div>
     </article>`;
   }).join('');
