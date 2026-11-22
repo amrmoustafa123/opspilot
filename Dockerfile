@@ -1,6 +1,6 @@
 FROM golang:1.27.1-alpine AS builder
 WORKDIR /app
-ARG GIT_COMMIT=dev
+ARG GIT_COMMIT=unknown
 ARG BUILD_TIME=unknown
 
 COPY go.mod go.sum ./

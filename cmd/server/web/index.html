@@ -16,6 +16,11 @@
     .guide{display:grid;grid-template-columns:1.05fr 1fr 1fr;gap:12px;margin-bottom:12px}.guide-step{background:var(--border);border:1px solid var(--border);border-radius:6px;padding:12px 14px}.guide-step strong{display:block;font-size:13px;margin-bottom:4px}.guide-step p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}.guide-step b{display:inline-grid;place-items:center;width:21px;height:21px;margin-right:7px;border-radius:50%;background:#eaf1f6;color:var(--blue);font-size:11px}
     .severity-bar{display:flex;align-items:center;gap:8px;margin-bottom:12px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px 12px}.severity-bar label{font-size:12px;font-weight:700}.severity-select{position:relative}.severity-select:after{content:"";position:absolute;right:11px;top:50%;width:6px;height:6px;border-right:1.5px solid #667480;border-bottom:1.5px solid #667480;transform:translateY(-70%) rotate(45deg);pointer-events:none}.severity-bar select{appearance:none;-webkit-appearance:none;height:34px;min-width:268px;border:1px solid #cbd4da;border-radius:5px;background:#fff;color:var(--ink);padding:0 34px 0 10px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;font-weight:500;line-height:34px}.severity-bar select:focus{outline:2px solid #b9d4e7;outline-offset:1px;border-color:#1769aa}.severity-bar option{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;color:var(--ink);background:#fff}.severity-bar span{margin-left:auto;color:var(--muted);font-size:12px}.outage:disabled{cursor:wait}.severity-bar select:disabled{cursor:wait;opacity:.55}
     .layout{display:grid;grid-template-columns:minmax(480px,1.55fr) minmax(320px,.75fr);gap:12px;margin-top:12px}.panel{background:var(--surface);border:1px solid var(--border);border-radius:6px}.panelhead{height:48px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 16px}.panelhead h2{font-size:14px;margin:0}.panelhead span{color:var(--muted);font-size:12px}.table{width:100%;border-collapse:collapse}.table th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em;font-weight:600;height:36px;border-bottom:1px solid var(--border);padding:0 16px}.table td{height:49px;border-bottom:1px solid #edf0f2;padding:0 16px;font-size:13px}.table tr:last-child td{border-bottom:0}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}.badge{display:inline-flex;align-items:center;gap:6px;border-radius:10px;padding:3px 8px;font-size:11px;font-weight:700}.badge.running{background:#e8f4ee;color:#16704f}.badge.pending,.badge.unknown{background:#fff4d6;color:#805400}.badge.failed{background:#fdecea;color:#b42318}.badge i{width:5px;height:5px;border-radius:50%;background:currentColor}
+    @media (min-width:761px){
+      #incidents{position:sticky;top:76px;align-self:start;height:calc(100vh - 88px);min-height:420px;display:flex;flex-direction:column}
+      #incidents .incidents{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+      #incidents .incident.active{position:sticky;top:0;z-index:6;box-shadow:0 8px 18px rgba(0,0,0,.32);border-color:#60a5fa}
+    }
     .shopcard{margin-top:12px;border:1px solid var(--border);border-radius:5px;overflow:hidden}.shopbar{height:44px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;background:#fafbfc;border-bottom:1px solid var(--border)}.shopbar strong{font-size:13px}.shopstate{font-size:11px;color:var(--green)}.shopframe{height:210px;background:white}.shopframe iframe{width:100%;height:100%;border:0}.shopactions{height:46px;display:flex;align-items:center;justify-content:flex-end;padding:0 12px;border-top:1px solid var(--border)}.shopactions a{font-size:12px;color:var(--blue);font-weight:700;text-decoration:none}
     .incidents{padding:12px}.incident{border:1px solid var(--border);border-left-width:3px;border-radius:4px;padding:11px 12px;margin-bottom:8px}.incident:last-child{margin-bottom:0}.incident.healed{border-left-color:var(--green)}.incident.open{border-left-color:var(--amber)}.incmeta{display:flex;justify-content:space-between;margin-bottom:7px}.incmeta strong{font-size:12px}.incmeta span{color:var(--muted);font-size:11px}.incident p{margin:5px 0;color:#46535d;font-size:12px}.incident code{font-size:11px}.triage{margin:9px 0 4px;padding:8px 10px;background:#f7f9fa;border:1px solid #edf0f2;border-radius:4px}.triage div{position:relative;padding:5px 0 5px 16px;font-size:11px;color:#46535d}.triage div:before{content:"";position:absolute;left:2px;top:9px;width:6px;height:6px;border-radius:50%;background:#7ea1ba}.triage div:last-child{color:#225a43}.triage div:last-child:before{background:var(--green)}.empty{height:180px;display:grid;place-items:center;color:var(--muted);text-align:center;font-size:12px}
     .topology{height:auto;min-height:230px;position:relative;display:grid;grid-template-columns:minmax(130px,.8fr) minmax(220px,1.4fr) minmax(130px,.8fr);align-items:center;gap:clamp(10px,2vw,22px);padding:22px clamp(12px,2.5vw,26px);background:linear-gradient(180deg,#fafcfd,#f6f8fa);border-bottom:1px solid var(--border);overflow:hidden}.topology-column{display:flex;flex-direction:column;gap:12px;min-width:0}.topology-column.middle{height:auto;min-height:186px;justify-content:flex-start}.topology-node{position:relative;width:100%;min-height:70px;border:1px solid #d7e0e5;border-radius:8px;background:white;display:flex;align-items:center;gap:10px;padding:12px 14px;box-shadow:0 4px 14px rgba(23,33,43,.06)}.topology-node.good{border-color:#71b79f}.topology-node.bad{border-color:#d98a82;background:#fff8f7}.topology-node.control{margin:auto 0}.topology-node.customer{margin:auto 0}.topology-node.store-a,.topology-node.store-b{width:100%}.node-icon{width:34px;height:34px;border-radius:7px;background:#edf3f6;color:#4f6b7d;display:grid;place-items:center;font-weight:800;font-size:12px;flex:0 0 auto}.node-copy{min-width:0}.node-copy strong{display:block;font-size:12px}.node-copy small{display:block;margin-top:5px;color:var(--muted);font-size:11px}.node-status{margin-left:auto;width:8px;height:8px;border-radius:50%;background:#16825d;box-shadow:0 0 0 3px #16825d18}.topology-node.bad .node-status{background:#b42318;box-shadow:0 0 0 3px #b4231818}.route-label{text-align:center;color:#7e8d97;font-size:10px;text-transform:uppercase;letter-spacing:.08em;margin:-4px 0}.topology-links{position:absolute;left:calc(50% - 88px);right:calc(50% - 88px);top:50%;height:1px;background:#aebcc3}.topology-links:before,.topology-links:after{content:"";position:absolute;width:7px;height:7px;border-top:1px solid #93a5af;border-right:1px solid #93a5af;top:-4px}.topology-links:before{left:-70px;transform:rotate(-135deg)}.topology-links:after{right:-70px;transform:rotate(45deg)}
@@ -80,11 +85,11 @@
     .ai-summary.simple{grid-template-columns:.8fr 1.35fr 1.35fr}
     .ai-summary{display:none}
     @media (min-width:1101px){
-      .try-demo-controls{display:grid;grid-template-columns:220px 112px 128px 190px minmax(180px,1fr);width:min(900px,72%);align-items:center}
+      .try-demo-controls{display:grid;grid-template-columns:220px 112px 128px 190px 220px;width:min(1120px,78%);gap:10px;align-items:center}
       .try-demo-controls select{width:100%;min-width:0}
       .try-demo-controls .outage{width:128px}
       .try-demo-controls .ai-outage{width:190px}
-      .speed-control{grid-column:5;min-width:180px}
+      .speed-control{grid-column:5;min-width:220px}
     }
     @media (max-width:1100px){
       .try-demo{align-items:flex-start;flex-direction:column}
@@ -534,7 +539,9 @@ function setAIAgentState(mode,message){
   agent.classList.toggle('working',mode==='working');
   agent.classList.toggle('complete',mode==='complete');
   if(mode==='working'){
-    const target=document.querySelector('.topology-node.store-copy.bad')||
+    const activeIncident=document.querySelector('#incident-list .incident.active');
+    const target=activeIncident||
+      document.querySelector('.topology-node.store-copy.bad')||
       document.querySelector('.topology-node.bad')||
       document.getElementById('node-control');
     if(target){
@@ -545,12 +552,12 @@ function setAIAgentState(mode,message){
       agent.style.top=(targetBox.top+targetBox.height*.18)+'px';
       if(aiAgentFlightTimer)clearTimeout(aiAgentFlightTimer);
       aiAgentFlightTimer=setTimeout(()=>{
-        const panel=document.getElementById('incidents');
-        if(panel){
-          const box=panel.getBoundingClientRect();
+        const activeIncident=document.querySelector('#incident-list .incident.active');
+        if(activeIncident){
+          const box=activeIncident.getBoundingClientRect();
           bubble.textContent='Gemini · updating incident';
           agent.style.left=Math.max(20,Math.min(window.innerWidth-100,box.left+box.width*.76))+'px';
-          agent.style.top=(box.top+52)+'px';
+          agent.style.top=Math.max(20,box.top+18)+'px';
         }
       },1800/demoSpeed);
     }else{
@@ -563,11 +570,11 @@ function setAIAgentState(mode,message){
       node.classList.add('repaired');
       setTimeout(()=>node.classList.remove('repaired'),1400);
     });
-    const panel=document.getElementById('incidents');
-    if(panel){
-      const box=panel.getBoundingClientRect();
+    const activeIncident=document.querySelector('#incident-list .incident.healed')||document.getElementById('incidents');
+    if(activeIncident){
+      const box=activeIncident.getBoundingClientRect();
       agent.style.left=Math.max(20,Math.min(window.innerWidth-100,box.left+box.width*.72))+'px';
-      agent.style.top=(box.top+52)+'px';
+      agent.style.top=Math.max(20,box.top+18)+'px';
     }
   }
   if(mode==='complete'){
@@ -685,6 +692,7 @@ function renderIncidents(items,stats){
   if(inc.length)document.getElementById('metric-mttr').textContent=(inc[0].mttr_ms/1000).toFixed(2)+' s';
   const el=document.getElementById('incident-list');
   if(!inc.length)return;
+  const previousScroll=el.scrollTop;
   const openSections=new Map();
   el.querySelectorAll('.incident').forEach(article=>{
     const key=article.dataset.incidentKey;
@@ -722,7 +730,9 @@ function renderIncidents(items,stats){
         :'A guarded recovery could not verify a healthy replacement, so NovaStore remains under remediation review.';
     }
     const provider=d.provider?String(d.provider):'';
-    const providerLabel=provider==='deterministic-fallback'
+    const providerLabel=provider==='gemini-error'
+      ?'Gemini unavailable'
+      :provider==='deterministic-fallback'
       ?'Built-in fallback analysis'
       :provider.startsWith('gemini')
         ?'Gemini analysis'
@@ -750,7 +760,8 @@ function renderIncidents(items,stats){
             :'Review needed';
     const severityClass=String(severity||'outage').toLowerCase().replace(/[^a-z0-9]+/g,'-');
     const incidentKey=`${i.timestamp||''}|${target}|${i.scenario||''}`;
-    return `<article class="incident ${recovered?'healed':'open'} ${typeof incidentPhase==='string'?incidentPhase:''}" data-incident-key="${esc(incidentKey)}">
+    const isActive=index===0&&!recovered&&incidentPhase!=='blocked';
+    return `<article class="incident ${recovered?'healed':'open'} ${typeof incidentPhase==='string'?incidentPhase:''}${isActive?' active':''}" data-incident-key="${esc(incidentKey)}">
       <div class="incmeta"><strong><span class="incident-number">${String(inc.length-index).padStart(2,'0')}</span><span class="incident-severity severity-${esc(severityClass)}">${esc(severity||'Outage')}</span><span class="incident-kind">${esc(scenarioName)}</span></strong><span class="incident-meta-right"><span class="incident-state ${recovered?'recovered':incidentPhase}">${esc(recovered?'Recovered':state)}</span><time>${esc(i.timestamp)}</time></span></div>
       <p><strong>${esc(target)}</strong> · ${esc(i.scenario||'NovaStore outage')}</p>
       <div class="incident-progress">${esc(progress)}</div>
@@ -768,6 +779,7 @@ function renderIncidents(items,stats){
       </div>
     </article>`;
   }).join('');
+  el.scrollTop=previousScroll;
   const newest=inc[0];
   if(newest){
     const newestTarget=newest.target_name||friendlyTarget(newest.target_pod||'');
@@ -945,11 +957,25 @@ async function simulateOutage(aiGenerated=false){
       signal:controller.signal
     });
     if(!response.ok){
-      const message=await response.text();
-      throw new Error(message||'Outage simulation failed');
+      let message='Outage simulation failed';
+      try{
+        const payload=await response.json();
+        message=payload.error||message;
+      }catch(_){
+        message=(await response.text())||message;
+      }
+      throw new Error(message);
     }
     await refreshAfterOutage();
-    showToast('Outage injected; recovery is in progress','success');
+    const result=await response.clone().json().catch(()=>null);
+    showToast(
+      result?.auto_healed
+        ?'Outage injected; recovery verified'
+        :result?.status==='Remediation blocked'
+          ?'Outage injected; remediation blocked'
+          :'Outage injected; recovery is in progress',
+      result?.auto_healed?'success':'busy'
+    );
   }catch(error){
     const detail=String(error.message||'').replace(/\s+/g,' ').trim();
     const message=error.name==='AbortError'

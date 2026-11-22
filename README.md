@@ -150,7 +150,12 @@ go run ./cmd/demo-store
 Build and deploy OpsPilot:
 
 ```bash
-docker build -t opspilot:local .
+GIT_COMMIT=$(git rev-parse --short=7 HEAD)
+BUILD_TIME=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+docker build \
+  --build-arg GIT_COMMIT="$GIT_COMMIT" \
+  --build-arg BUILD_TIME="$BUILD_TIME" \
+  -t opspilot:local .
 sudo docker save opspilot:local | sudo k3s ctr images import -
 sudo k3s kubectl apply -f k8s/
 sudo k3s kubectl rollout status deployment/opspilot --timeout=60s

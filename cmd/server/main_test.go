@@ -97,6 +97,35 @@ func TestReconcileRecoveredIncidents(t *testing.T) {
 	}
 }
 
+func TestReconcileRecoveredIncidentsDoesNotRecoverGenerationFailure(t *testing.T) {
+	incidentsMu.Lock()
+	incidents = []Incident{{
+		ID: "INC-GENERATION-FAILED", Status: "Recovered", AutoHealed: true,
+		Scenario:  "AI outage generation failed",
+		Diagnosis: ai.Diagnosis{Action: "none"},
+	}}
+	resolvedIncidents = 0
+	incidentsMu.Unlock()
+
+	pods := []k8s.PodStatus{
+		{Name: "demo-store-new-a", Ready: true},
+		{Name: "demo-store-new-b", Ready: true},
+	}
+	reconciled := reconcileRecoveredIncidents(pods)
+	if !reconciled {
+		t.Fatal("incorrectly resolved generation failure should be normalized")
+	}
+
+	incidentsMu.RLock()
+	defer incidentsMu.RUnlock()
+	if incidents[0].AutoHealed || incidents[0].Status == "Recovered" {
+		t.Fatalf("generation failure was marked recovered: %+v", incidents[0])
+	}
+	if resolvedIncidents != 0 {
+		t.Fatalf("resolvedIncidents = %d, want 0", resolvedIncidents)
+	}
+}
+
 func TestReverseChronologicalIncidents(t *testing.T) {
 	ordered := reverseChronologicalIncidents([]Incident{
 		{ID: "INC-OLDER", Timestamp: "17:46:10"},

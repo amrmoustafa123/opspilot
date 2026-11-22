@@ -49,7 +49,7 @@ var (
 	incidents            []Incident
 	totalIncidents       int
 	resolvedIncidents    int
-	buildCommit          = "dev"
+	buildCommit          = "unknown"
 	buildTime            = "unknown"
 	serverStartedAt      = time.Now()
 	telemetrySubscribers sync.Map
@@ -245,7 +245,12 @@ func loadIncidentHistory(path string) {
 		return
 	}
 	for i := range stored {
-		if stored[i].AutoHealed {
+		generationFailed := stored[i].Diagnosis.Action == "none" ||
+			strings.Contains(strings.ToLower(stored[i].Scenario), "generation failed")
+		if generationFailed {
+			stored[i].AutoHealed = false
+			stored[i].Status = "Remediation blocked"
+		} else if stored[i].AutoHealed {
 			stored[i].Status = "Recovered"
 		} else if stored[i].Status == "" || strings.EqualFold(stored[i].Status, "Recovered") {
 			stored[i].Status = "Remediation blocked"
@@ -274,6 +279,24 @@ func reconcileRecoveredIncidents(pods []k8s.PodStatus) bool {
 	incidentsMu.Lock()
 	for i := range incidents {
 		incident := &incidents[i]
+		generationFailed := incident.Diagnosis.Action == "none" ||
+			strings.Contains(strings.ToLower(incident.Scenario), "generation failed")
+		if generationFailed {
+			if incident.AutoHealed || strings.EqualFold(incident.Status, "Recovered") {
+				incident.AutoHealed = false
+				incident.Status = "Remediation blocked"
+				filtered := incident.Timeline[:0]
+				for _, step := range incident.Timeline {
+					if step != "Live NovaStore service verified healthy" &&
+						step != "Incident history reconciled after verified recovery" {
+						filtered = append(filtered, step)
+					}
+				}
+				incident.Timeline = filtered
+				changed = true
+			}
+			continue
+		}
 		if incident.AutoHealed || strings.EqualFold(incident.Status, "Recovered") {
 			continue
 		}
@@ -314,6 +337,12 @@ func reconcileRecoveredIncidents(pods []k8s.PodStatus) bool {
 		)
 		resolvedIncidents++
 		changed = true
+	}
+	resolvedIncidents = 0
+	for i := range incidents {
+		if incidents[i].AutoHealed {
+			resolvedIncidents++
+		}
 	}
 	incidentsMu.Unlock()
 	return changed
