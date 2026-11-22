@@ -49,6 +49,7 @@ var (
 	resolvedIncidents int
 	buildCommit       = "dev"
 	buildTime         = "unknown"
+	serverStartedAt   = time.Now()
 )
 
 var outageScenarios = []struct {
@@ -168,9 +169,10 @@ func main() {
 	})
 	mux.HandleFunc("/api/build", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{
-			"commit":     buildCommit,
-			"build_time": buildTime,
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"commit":         buildCommit,
+			"build_time":     buildTime,
+			"uptime_seconds": int64(time.Since(serverStartedAt).Seconds()),
 		})
 	})
 	mux.HandleFunc("/api/incidents", func(w http.ResponseWriter, r *http.Request) {

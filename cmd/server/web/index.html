@@ -94,7 +94,7 @@
       .toplinks{flex:1;min-width:0;justify-content:flex-end;gap:6px;flex-wrap:wrap}
       .toplinks>a:not(.github-link){display:none}
       .build-info{text-align:right}
-      .build-info>span:last-child{display:none}
+      .build-info .build-time{display:none}
       .live{font-size:10px}
       .outage{height:32px;padding:0 8px;font-size:12px}
       .content{padding:12px}
@@ -160,7 +160,8 @@
       <div class="toplinks">
         <div class="build-info" title="Running build information">
           <span>Commit <strong id="build-commit">Loading</strong></span>
-          <span id="build-time">Built —</span>
+          <span id="build-time" class="build-time">Built —</span>
+          <span>Uptime <strong id="build-uptime">—</strong></span>
         </div>
         <div class="live"><i></i><span id="stream-state">Telemetry connecting</span></div>
         <a class="github-link" href="https://github.com/oceansync/opspilot" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
@@ -421,6 +422,19 @@ function renderIncidents(items,stats){
 }
 let previewHealth=null;
 let activeOutages=0;
+let buildUptimeSeconds=0;
+
+function formatUptime(seconds){
+  const value=Math.max(0,Math.floor(Number(seconds)||0));
+  const days=Math.floor(value/86400);
+  const hours=Math.floor((value%86400)/3600);
+  const minutes=Math.floor((value%3600)/60);
+  const secs=value%60;
+  if(days>0)return days+'d '+hours+'h';
+  if(hours>0)return hours+'h '+minutes+'m';
+  if(minutes>0)return minutes+'m '+secs+'s';
+  return secs+'s';
+}
 
 async function loadBuildInfo(){
   try{
@@ -428,6 +442,8 @@ async function loadBuildInfo(){
     if(!response.ok)return;
     const build=await response.json();
     document.getElementById('build-commit').textContent=build.commit||'unknown';
+    buildUptimeSeconds=Number(build.uptime_seconds)||0;
+    document.getElementById('build-uptime').textContent=formatUptime(buildUptimeSeconds);
     const built=document.getElementById('build-time');
     if(!build.build_time||build.build_time==='unknown'){
       built.textContent='Built —';
@@ -532,6 +548,11 @@ function connectSSE(){
   es.onerror=()=>document.getElementById('stream-state').textContent='Reconnecting';
 }
 connectSSE();loadBuildInfo();checkStore();setInterval(checkStore,1000);
+setInterval(()=>{
+  buildUptimeSeconds++;
+  document.getElementById('build-uptime').textContent=formatUptime(buildUptimeSeconds);
+},1000);
+setInterval(loadBuildInfo,30000);
 </script>
 </body>
 </html>
