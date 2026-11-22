@@ -73,6 +73,40 @@
 
 ## 🛠️ Local & Cluster Deployment
 
+## Run the storefront locally
+
+The storefront is a standalone project under
+[`demo-projects/fieldworks-store`](demo-projects/fieldworks-store). It has its own
+Go module, SQLite database, in-process response cache, REST API, Docker setup,
+and embedded frontend.
+
+```bash
+cd demo-projects/fieldworks-store
+go run ./cmd/demo-store
+```
+
+Open `http://localhost:8081`. Data is stored in `./data/store.sqlite`.
+
+### Docker Compose
+
+```bash
+cd demo-projects/fieldworks-store
+docker compose up --build
+```
+
+This starts only the self-contained storefront and a named volume for SQLite.
+The service is available at `http://localhost:8081`.
+
+### Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `APP_ADDR` | `:8081` | HTTP listen address |
+| `DATABASE_PATH` | `./data/store.sqlite` | Persistent SQLite database path |
+
+The existing Kubernetes deployment remains available below for the OpsPilot
+control-plane demonstration.
+
 ```bash
 # 1. Build minimal distroless container image
 docker build -t opspilot:local .
