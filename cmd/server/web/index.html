@@ -234,10 +234,12 @@
                     <path d="M 0 0 L 10 5 L 0 10 z"></path>
                   </marker>
                 </defs>
-                <path class="architecture-path" d="M 220 115 C 280 115 305 115 365 115" marker-end="url(#architecture-arrow)"></path>
-                <path class="architecture-path" d="M 635 115 C 700 115 725 115 780 115" marker-end="url(#architecture-arrow)"></path>
-                <circle class="architecture-endpoint" cx="220" cy="115" r="4"></circle>
-                <circle class="architecture-endpoint" cx="780" cy="115" r="4"></circle>
+                <path id="architecture-left-path" class="architecture-path" d="" marker-end="url(#architecture-arrow)"></path>
+                <path id="architecture-right-path" class="architecture-path" d="" marker-end="url(#architecture-arrow)"></path>
+                <circle id="architecture-left-start" class="architecture-endpoint" cx="0" cy="0" r="4"></circle>
+                <circle id="architecture-left-end" class="architecture-endpoint" cx="0" cy="0" r="4"></circle>
+                <circle id="architecture-right-start" class="architecture-endpoint" cx="0" cy="0" r="4"></circle>
+                <circle id="architecture-right-end" class="architecture-endpoint" cx="0" cy="0" r="4"></circle>
               </svg>
               <div class="topology-column control-column">
                 <div class="topology-node control good" id="node-control"><span class="node-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 4.7-2.8 8.1-7 10-4.2-1.9-7-5.3-7-10V6l7-3z"/><path d="M9.5 12l1.7 1.7 3.8-4"/></svg></span><span class="node-copy"><strong>OpsPilot</strong><small>SRE control plane</small></span><span class="node-status"></span></div>
@@ -327,9 +329,45 @@ document.addEventListener('fullscreenchange',()=>{
   button.textContent=expanded?'×':'⛶';
   button.setAttribute('aria-label',expanded?'Exit expanded architecture graph':'Expand architecture graph');
   button.title=expanded?'Exit expanded graph':'Expand architecture graph';
+  requestAnimationFrame(updateArchitectureLinks);
 });
 function setCustomerHealth(healthy){
   setNodeHealth('node-user',healthy,'WC','Customer','Web client');
+}
+
+function updateArchitectureLinks(){
+  const topology=document.getElementById('topology');
+  const svg=topology&&topology.querySelector('.architecture-links');
+  const control=document.querySelector('.topology-column.control-column');
+  const store=document.getElementById('store-topology');
+  const customer=document.querySelector('.topology-column.client-column');
+  if(!topology||!svg||!control||!store||!customer)return;
+
+  const box=topology.getBoundingClientRect();
+  const controlBox=control.getBoundingClientRect();
+  const storeBox=store.getBoundingClientRect();
+  const customerBox=customer.getBoundingClientRect();
+  svg.setAttribute('viewBox',`0 0 ${box.width} ${box.height}`);
+
+  const leftStart={x:controlBox.right-box.left,y:controlBox.top-box.top+(controlBox.height/2)};
+  const leftEnd={x:storeBox.left-box.left,y:storeBox.top-box.top+(storeBox.height/2)};
+  const rightStart={x:storeBox.right-box.left,y:storeBox.top-box.top+(storeBox.height/2)};
+  const rightEnd={x:customerBox.left-box.left,y:customerBox.top-box.top+(customerBox.height/2)};
+
+  const leftCurve=Math.max(24,(leftEnd.x-leftStart.x)*.48);
+  const rightCurve=Math.max(24,(rightEnd.x-rightStart.x)*.48);
+  document.getElementById('architecture-left-path')?.setAttribute('d',`M ${leftStart.x} ${leftStart.y} C ${leftStart.x+leftCurve} ${leftStart.y} ${leftEnd.x-leftCurve} ${leftEnd.y} ${leftEnd.x} ${leftEnd.y}`);
+  document.getElementById('architecture-right-path')?.setAttribute('d',`M ${rightStart.x} ${rightStart.y} C ${rightStart.x+rightCurve} ${rightStart.y} ${rightEnd.x-rightCurve} ${rightEnd.y} ${rightEnd.x} ${rightEnd.y}`);
+  [
+    ['architecture-left-start',leftStart],
+    ['architecture-left-end',leftEnd],
+    ['architecture-right-start',rightStart],
+    ['architecture-right-end',rightEnd]
+  ].forEach(([id,point])=>{
+    const node=document.getElementById(id);
+    node?.setAttribute('cx',point.x);
+    node?.setAttribute('cy',point.y);
+  });
 }
 function setStoreStatus(healthy){
   const state=document.getElementById('shop-state');
@@ -428,6 +466,7 @@ function renderPods(pods){
       node.classList.add('bad');
     }
   });
+  requestAnimationFrame(updateArchitectureLinks);
 }
 function renderIncidents(items,stats){
   const inc=Array.isArray(items)?items:[];
@@ -628,6 +667,13 @@ setInterval(()=>{
     simulateOutage();
   }
 },45000);
+window.addEventListener('resize',()=>requestAnimationFrame(updateArchitectureLinks));
+if('ResizeObserver' in window){
+  const topologyObserver=new ResizeObserver(()=>requestAnimationFrame(updateArchitectureLinks));
+  const topology=document.getElementById('topology');
+  if(topology)topologyObserver.observe(topology);
+}
+requestAnimationFrame(updateArchitectureLinks);
 </script>
 </body>
 </html>
