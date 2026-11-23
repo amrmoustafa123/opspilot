@@ -737,7 +737,7 @@ func main() {
 			Scenario:   scenario.Name,
 			Status:     "Outage active",
 			Diagnosis: ai.Diagnosis{
-				Provider:  "gemini-2.5-flash",
+				Provider:  ai.GeminiModel,
 				What:      aiOutageReason,
 				Reasoning: aiOutageReason,
 			},
@@ -806,7 +806,7 @@ func main() {
 			for i := range incidents {
 				if incidents[i].ID == incID {
 					incidents[i].Diagnosis.Thinking = thinking
-					incidents[i].Diagnosis.Provider = "gemini-2.5-flash"
+					incidents[i].Diagnosis.Provider = ai.GeminiModel
 				}
 			}
 			incidentsMu.Unlock()

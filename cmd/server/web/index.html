@@ -4255,14 +4255,13 @@
           message = 'Outage request timed out';
         } else if (/gemini api key is not configured/i.test(detail)) {
           message = 'AI outage unavailable: Gemini API key is not configured';
-        } else if (/model.*no longer available|404/i.test(detail)) {
-          message = 'AI outage unavailable: configured Gemini model is no longer available';
+        } else if (/model.*no longer available|not_found|404/i.test(detail)) {
+          message = 'AI outage unavailable: Gemini model unavailable or retired';
         } else if (/unsupported scenario|unsupported severity|invalid json/i.test(detail)) {
           message = 'AI outage blocked: model returned an unsupported plan';
         } else if (/timed out|deadline exceeded|context deadline/i.test(detail)) {
           message = 'AI outage timed out';
         }
-        document.getElementById('stream-state').textContent = message;
         showToast(prefix + message, 'error');
       } finally {
         clearTimeout(timeout);

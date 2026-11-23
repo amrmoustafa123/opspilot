@@ -12,8 +12,33 @@ import (
 	"sort"
 	"strings"
 )
+const DefaultGeminiModel = "gemini-3.5-flash"
 
-const geminiModel = "gemini-3.5-flash"
+func CurrentGeminiModel() string {
+	if m := strings.TrimSpace(os.Getenv("GEMINI_MODEL")); m != "" {
+		return m
+	}
+	return DefaultGeminiModel
+}
+
+const GeminiModel = DefaultGeminiModel
+var geminiModel = DefaultGeminiModel
+
+func formatErrorMessage(statusCode int, body []byte) string {
+	var parsed struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(body, &parsed); err == nil && parsed.Error.Message != "" {
+		return parsed.Error.Message
+	}
+	msg := strings.TrimSpace(string(body))
+	if len(msg) > 200 {
+		msg = msg[:197] + "..."
+	}
+	return msg
+}
 
 func redactGeminiError(err error) error {
 	if err == nil {
@@ -131,7 +156,8 @@ Do not invent components, credentials, external dependencies, or destructive act
 		"contents":         []map[string]any{{"parts": []map[string]string{{"text": prompt}}}},
 		"generationConfig": map[string]any{"responseMimeType": "application/json"},
 	})
-	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/" + geminiModel + ":generateContent?key=" + apiKey
+	model := CurrentGeminiModel()
+	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/" + model + ":generateContent?key=" + apiKey
 	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := http.DefaultClient.Do(req)
@@ -140,8 +166,8 @@ Do not invent components, credentials, external dependencies, or destructive act
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		message, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return OutagePlan{}, fmt.Errorf("Gemini outage generation returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(message)))
+		rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return OutagePlan{}, fmt.Errorf("Gemini outage generation returned HTTP %d: %s", resp.StatusCode, formatErrorMessage(resp.StatusCode, rawBody))
 	}
 	var raw struct {
 		Candidates []struct {
@@ -211,7 +237,7 @@ Do not invent components, credentials, external dependencies, or destructive act
 	if !severityAllowed[plan.Severity] {
 		return OutagePlan{}, fmt.Errorf("Gemini outage plan used an unsupported severity")
 	}
-	plan.Provider = geminiModel
+	plan.Provider = model
 	return plan, nil
 }
 
@@ -295,7 +321,8 @@ func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(s
 		},
 	})
 
-	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/" + geminiModel + ":streamGenerateContent?alt=sse&key=" + apiKey
+	model := CurrentGeminiModel()
+	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/" + model + ":streamGenerateContent?alt=sse&key=" + apiKey
 	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 
@@ -306,8 +333,8 @@ func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(s
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		message, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return Diagnosis{RootCause: "Gemini API returned an error", Action: "none", Reasoning: fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(message))), Provider: "gemini-error"}
+		rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return Diagnosis{RootCause: "Gemini API returned an error", Action: "none", Reasoning: fmt.Sprintf("HTTP %d: %s", resp.StatusCode, formatErrorMessage(resp.StatusCode, rawBody)), Provider: "gemini-error"}
 	}
 
 	type streamChunk struct {
@@ -375,7 +402,7 @@ func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(s
 	if strings.TrimSpace(diag.RootCause) == "" {
 		return Diagnosis{RootCause: "Gemini returned no diagnosis", Action: "none", Reasoning: "Missing root_cause in structured response", Provider: "gemini-error"}
 	}
-	diag.Provider = geminiModel
+	diag.Provider = model
 
 	if strings.TrimSpace(diag.What) == "" {
 		contextDiag := fallbackDiagnosis(telemetry)
