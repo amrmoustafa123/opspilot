@@ -1511,6 +1511,24 @@
       stroke-width: 1.8
     }
 
+    .agent-tools .icon-tick {
+      display: none
+    }
+
+    .ai-agent.complete .agent-tools {
+      border-color: #34d399;
+      animation: none
+    }
+
+    .ai-agent.complete .agent-tools .icon-pencil {
+      display: none
+    }
+
+    .ai-agent.complete .agent-tools .icon-tick {
+      display: block;
+      stroke: #34d399
+    }
+
     .ai-agent-bubble {
       position: absolute;
       left: 68px;
@@ -3320,9 +3338,10 @@
                         <circle cx="12" cy="12" r="1.4" />
                       </svg>
                     </div>
-                    <div class="agent-tools" aria-hidden="true"><svg viewBox="0 0 24 24">
-                        <path d="M14.5 6.5l3-3 3 3-3 3m-3-3-8.5 8.5a2.1 2.1 0 1 0 3 3l8.5-8.5" />
-                      </svg></div>
+                    <div class="agent-tools" aria-hidden="true">
+                      <svg class="icon-pencil" viewBox="0 0 24 24"><path d="M14.5 6.5l3-3 3 3-3 3m-3-3-8.5 8.5a2.1 2.1 0 1 0 3 3l8.5-8.5" /></svg>
+                      <svg class="icon-tick" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" /></svg>
+                    </div>
                   </div>
                   <div class="ai-agent-sparks" aria-hidden="true"><i></i><i></i><i></i></div>
                 </div>
