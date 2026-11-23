@@ -600,11 +600,15 @@ func main() {
 			}
 			incidentsMu.RUnlock()
 
+			aiDisabled, aiReason := ai.IsAIDisabled()
 			payload, _ := json.Marshal(map[string]any{
-				"pods":      pods,
-				"incidents": incCopy,
-				"stats":     statsCopy,
-				"server_ts": time.Now().Format("15:04:05"),
+				"pods":          pods,
+				"incidents":     incCopy,
+				"stats":         statsCopy,
+				"server_ts":     time.Now().Format("15:04:05"),
+				"ai_disabled":   aiDisabled,
+				"ai_reason":     aiReason,
+				"current_model": ai.CurrentGeminiModel(),
 			})
 			fmt.Fprintf(w, "data: %s\n\n", payload)
 			flusher.Flush()
@@ -642,6 +646,14 @@ func main() {
 			plan, err := ai.GenerateOutage(ctx)
 			if err != nil {
 				failure := err.Error()
+				isRateLimitExhausted := strings.Contains(strings.ToLower(failure), "rate limit") ||
+					strings.Contains(strings.ToLower(failure), "temporarily disabled")
+				rootCause := "Gemini could not generate a permitted outage plan."
+				fixMsg := "No remediation was needed; retry after the Gemini outage-generation error is resolved."
+				if isRateLimitExhausted {
+					rootCause = "AI features temporarily disabled due to rate limits across all models."
+					fixMsg = "AI features will re-enable automatically once rate limits reset. In the meantime, manual outages remain available."
+				}
 				incID := fmt.Sprintf("INC-%06d", time.Now().UnixNano()%1000000)
 				failedIncident := Incident{
 					ID:         incID,
@@ -651,13 +663,13 @@ func main() {
 					Scenario:   "AI outage generation failed",
 					Status:     "Remediation blocked",
 					Diagnosis: ai.Diagnosis{
-						RootCause: "Gemini could not generate a permitted outage plan.",
+						RootCause: rootCause,
 						Action:    "none",
 						Reasoning: failure,
 						Provider:  "gemini-error",
 						What:      "The random AI-induced outage was not injected.",
 						Broke:     "No NovaStore pod was changed because outage generation failed.",
-						Fix:       "No remediation was needed; retry after the Gemini outage-generation error is resolved.",
+						Fix:       fixMsg,
 					},
 					Timeline: []string{
 						"Gemini outage-generation request started",
@@ -678,7 +690,7 @@ func main() {
 				}
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusServiceUnavailable)
-				_ = json.NewEncoder(w).Encode(map[string]string{"error": failure})
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": failure, "ai_disabled": isRateLimitExhausted})
 				return
 			}
 			requested = plan.Severity
@@ -737,7 +749,7 @@ func main() {
 			Scenario:   scenario.Name,
 			Status:     "Outage active",
 			Diagnosis: ai.Diagnosis{
-				Provider:  ai.GeminiModel,
+				Provider:  ai.CurrentGeminiModel(),
 				What:      aiOutageReason,
 				Reasoning: aiOutageReason,
 			},
@@ -806,7 +818,7 @@ func main() {
 			for i := range incidents {
 				if incidents[i].ID == incID {
 					incidents[i].Diagnosis.Thinking = thinking
-					incidents[i].Diagnosis.Provider = ai.GeminiModel
+					incidents[i].Diagnosis.Provider = ai.CurrentGeminiModel()
 				}
 			}
 			incidentsMu.Unlock()
@@ -928,6 +940,16 @@ func main() {
 			_ = podsBefore
 		}
 
+		if diag.Thinking == "" {
+			incidentsMu.RLock()
+			for _, item := range incidents {
+				if item.ID == incID && item.Diagnosis.Thinking != "" {
+					diag.Thinking = item.Diagnosis.Thinking
+					break
+				}
+			}
+			incidentsMu.RUnlock()
+		}
 		inc.Diagnosis = diag
 		inc.PodLogs = podLogs
 		inc.Events = events

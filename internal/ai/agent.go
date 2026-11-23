@@ -5,24 +5,202 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 )
-const DefaultGeminiModel = "gemini-3.5-flash"
+
+var DefaultGeminiModels = []string{
+	"gemini-3.5-flash",
+	"gemini-3.5-flash-lite",
+	"gemini-3.6-flash",
+	"gemini-3-flash-preview",
+	"gemini-flash-lite-latest",
+	"gemini-3.1-flash-lite-preview",
+}
+
+const (
+	DefaultGeminiModel       = "gemini-3.5-flash"
+	GeminiModel              = DefaultGeminiModel
+	DefaultRateLimitCooldown = 10 * time.Minute
+)
+
+var geminiModel = DefaultGeminiModel
+
+var (
+	modelMu           sync.RWMutex
+	rateLimitedModels = make(map[string]time.Time)
+	aiDisabledUntil   time.Time
+	aiDisabledReason  = "AI features temporarily disabled: rate limits exceeded across all models"
+	activeModelIndex  int
+)
+
+func GetModelsPool() []string {
+	if custom := strings.TrimSpace(os.Getenv("GEMINI_MODELS")); custom != "" {
+		parts := strings.Split(custom, ",")
+		var pool []string
+		for _, p := range parts {
+			if s := strings.TrimSpace(p); s != "" {
+				pool = append(pool, s)
+			}
+		}
+		if len(pool) > 0 {
+			return pool
+		}
+	}
+	pool := append([]string(nil), DefaultGeminiModels...)
+	if single := strings.TrimSpace(os.Getenv("GEMINI_MODEL")); single != "" {
+		found := -1
+		for i, m := range pool {
+			if m == single {
+				found = i
+				break
+			}
+		}
+		if found > 0 {
+			pool = append([]string{single}, append(pool[:found], pool[found+1:]...)...)
+		} else if found == -1 {
+			pool = append([]string{single}, pool...)
+		}
+	}
+	return pool
+}
 
 func CurrentGeminiModel() string {
-	if m := strings.TrimSpace(os.Getenv("GEMINI_MODEL")); m != "" {
-		return m
+	modelMu.Lock()
+	defer modelMu.Unlock()
+	pool := GetModelsPool()
+	now := time.Now()
+
+	if activeModelIndex >= 0 && activeModelIndex < len(pool) {
+		current := pool[activeModelIndex]
+		if until, ok := rateLimitedModels[current]; !ok || now.After(until) {
+			return current
+		}
+	}
+
+	for i, m := range pool {
+		if until, ok := rateLimitedModels[m]; !ok || now.After(until) {
+			activeModelIndex = i
+			return m
+		}
+	}
+
+	if len(pool) > 0 {
+		return pool[0]
 	}
 	return DefaultGeminiModel
 }
 
-const GeminiModel = DefaultGeminiModel
-var geminiModel = DefaultGeminiModel
+func SetCurrentGeminiModel(m string) {
+	modelMu.Lock()
+	defer modelMu.Unlock()
+	pool := GetModelsPool()
+	for i, name := range pool {
+		if name == m {
+			activeModelIndex = i
+			return
+		}
+	}
+}
+
+func IsAIDisabled() (bool, string) {
+	modelMu.Lock()
+	defer modelMu.Unlock()
+	now := time.Now()
+	if now.Before(aiDisabledUntil) {
+		return true, aiDisabledReason
+	}
+	pool := GetModelsPool()
+	allExhausted := true
+	var earliestExpiry time.Time
+	for _, m := range pool {
+		until, ok := rateLimitedModels[m]
+		if !ok || now.After(until) {
+			allExhausted = false
+			break
+		}
+		if earliestExpiry.IsZero() || until.Before(earliestExpiry) {
+			earliestExpiry = until
+		}
+	}
+	if allExhausted && len(pool) > 0 {
+		if earliestExpiry.IsZero() || earliestExpiry.Before(now) {
+			earliestExpiry = now.Add(DefaultRateLimitCooldown)
+		}
+		aiDisabledUntil = earliestExpiry
+		return true, aiDisabledReason
+	}
+	return false, ""
+}
+
+func MarkModelRateLimited(model string, cooldown ...time.Duration) (string, error) {
+	modelMu.Lock()
+	defer modelMu.Unlock()
+
+	cd := DefaultRateLimitCooldown
+	if len(cooldown) > 0 && cooldown[0] > 0 {
+		cd = cooldown[0]
+	}
+	now := time.Now()
+	rateLimitedModels[model] = now.Add(cd)
+
+	pool := GetModelsPool()
+	nextIdx := -1
+	for offset := 1; offset <= len(pool); offset++ {
+		candidateIdx := (activeModelIndex + offset) % len(pool)
+		cand := pool[candidateIdx]
+		if until, ok := rateLimitedModels[cand]; !ok || now.After(until) {
+			nextIdx = candidateIdx
+			break
+		}
+	}
+
+	if nextIdx != -1 {
+		activeModelIndex = nextIdx
+		nextModel := pool[activeModelIndex]
+		return nextModel, nil
+	}
+
+	aiDisabledUntil = now.Add(cd)
+	return "", errors.New(aiDisabledReason)
+}
+
+func ResetRateLimits() {
+	modelMu.Lock()
+	defer modelMu.Unlock()
+	rateLimitedModels = make(map[string]time.Time)
+	aiDisabledUntil = time.Time{}
+	activeModelIndex = 0
+}
+
+func isRateLimitError(statusCode int, body []byte, err error) bool {
+	if statusCode == http.StatusTooManyRequests {
+		return true
+	}
+	text := ""
+	if len(body) > 0 {
+		text += " " + strings.ToLower(string(body))
+	}
+	if err != nil {
+		text += " " + strings.ToLower(err.Error())
+	}
+	return strings.Contains(text, "resource_exhausted") ||
+		strings.Contains(text, "quota exceeded") ||
+		strings.Contains(text, "exceeded your current quota") ||
+		strings.Contains(text, "rate limit") ||
+		strings.Contains(text, "rate-limit") ||
+		strings.Contains(text, "ratelimit") ||
+		strings.Contains(text, "http 429") ||
+		strings.Contains(text, "status 429")
+}
 
 func formatErrorMessage(statusCode int, body []byte) string {
 	var parsed struct {
@@ -143,6 +321,9 @@ func geminiAPIKey() string {
 }
 
 func GenerateOutage(ctx context.Context) (OutagePlan, error) {
+	if disabled, reason := IsAIDisabled(); disabled {
+		return OutagePlan{}, fmt.Errorf("%s", reason)
+	}
 	apiKey := geminiAPIKey()
 	if apiKey == "" {
 		return OutagePlan{}, fmt.Errorf("Gemini API key is not configured")
@@ -156,89 +337,121 @@ Do not invent components, credentials, external dependencies, or destructive act
 		"contents":         []map[string]any{{"parts": []map[string]string{{"text": prompt}}}},
 		"generationConfig": map[string]any{"responseMimeType": "application/json"},
 	})
-	model := CurrentGeminiModel()
-	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/" + model + ":generateContent?key=" + apiKey
-	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return OutagePlan{}, redactGeminiError(err)
+
+	pool := GetModelsPool()
+	var lastErr error
+	for attempt := 0; attempt < len(pool); attempt++ {
+		model := CurrentGeminiModel()
+		url := "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + apiKey
+		req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
+		if err != nil {
+			return OutagePlan{}, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			if isRateLimitError(0, nil, err) {
+				nextModel, rotErr := MarkModelRateLimited(model)
+				if rotErr != nil {
+					return OutagePlan{}, rotErr
+				}
+				log.Printf("Gemini model %s rate-limited; automatically switching to %s", model, nextModel)
+				continue
+			}
+			return OutagePlan{}, redactGeminiError(err)
+		}
+
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+			resp.Body.Close()
+			if isRateLimitError(resp.StatusCode, rawBody, nil) {
+				nextModel, rotErr := MarkModelRateLimited(model)
+				if rotErr != nil {
+					return OutagePlan{}, rotErr
+				}
+				log.Printf("Gemini model %s rate-limited (HTTP %d); automatically switching to %s", model, resp.StatusCode, nextModel)
+				continue
+			}
+			return OutagePlan{}, fmt.Errorf("Gemini outage generation returned HTTP %d: %s", resp.StatusCode, formatErrorMessage(resp.StatusCode, rawBody))
+		}
+
+		var raw struct {
+			Candidates []struct {
+				Content struct {
+					Parts []struct {
+						Text string `json:"text"`
+					} `json:"parts"`
+				} `json:"content"`
+			} `json:"candidates"`
+		}
+		decodeErr := json.NewDecoder(resp.Body).Decode(&raw)
+		resp.Body.Close()
+		if decodeErr != nil {
+			return OutagePlan{}, decodeErr
+		}
+		if len(raw.Candidates) == 0 || len(raw.Candidates[0].Content.Parts) == 0 {
+			return OutagePlan{}, fmt.Errorf("Gemini outage generation returned no candidates")
+		}
+		text := strings.TrimSpace(raw.Candidates[0].Content.Parts[0].Text)
+		text = strings.TrimSpace(strings.TrimPrefix(text, "```json"))
+		text = strings.TrimSpace(strings.TrimSuffix(text, "```"))
+		var plan OutagePlan
+		if err := json.Unmarshal([]byte(text), &plan); err != nil {
+			return OutagePlan{}, fmt.Errorf("Gemini outage generation returned invalid JSON")
+		}
+		severity := strings.TrimSpace(plan.Severity)
+		severityLower := strings.ToLower(severity)
+		switch {
+		case strings.Contains(severityLower, "catastrophic"):
+			severity = "Catastrophic"
+		case strings.Contains(severityLower, "critical"):
+			severity = "Critical"
+		case strings.Contains(severityLower, "major"):
+			severity = "Major"
+		case strings.Contains(severityLower, "moderate"):
+			severity = "Moderate"
+		case strings.Contains(severityLower, "minor"):
+			severity = "Minor"
+		}
+		plan.Severity = severity
+		scenarioLower := strings.ToLower(strings.TrimSpace(plan.Scenario))
+		switch {
+		case strings.Contains(scenarioLower, "complete novastore outage"), strings.Contains(scenarioLower, "complete nova store outage"):
+			plan.Scenario = "Complete NovaStore outage"
+		case strings.Contains(scenarioLower, "region-level"), strings.Contains(scenarioLower, "region level"), strings.Contains(scenarioLower, "service degradation"):
+			plan.Scenario = "Region-level service degradation"
+		case strings.Contains(scenarioLower, "replica failure"), strings.Contains(scenarioLower, "replica"):
+			plan.Scenario = "NovaStore replica failure"
+		case strings.Contains(scenarioLower, "panic"), strings.Contains(scenarioLower, "checkout process"):
+			plan.Scenario = "Checkout process panic"
+		case strings.Contains(scenarioLower, "slow checkout"), strings.Contains(scenarioLower, "slow response"):
+			plan.Scenario = "Slow checkout response"
+		}
+		targetLower := strings.ToLower(strings.TrimSpace(plan.Target))
+		if targetLower == "demo-store" || targetLower == "demo store" || targetLower == "novastore" || targetLower == "nova-store" {
+			plan.Target = "demo-store"
+		}
+		allowed := map[string]bool{
+			"Slow checkout response":           true,
+			"Checkout process panic":           true,
+			"NovaStore replica failure":        true,
+			"Region-level service degradation": true,
+			"Complete NovaStore outage":        true,
+		}
+		if !allowed[plan.Scenario] || plan.Target != "demo-store" {
+			return OutagePlan{}, fmt.Errorf("Gemini outage plan used an unsupported scenario or target")
+		}
+		severityAllowed := map[string]bool{"Minor": true, "Moderate": true, "Major": true, "Critical": true, "Catastrophic": true}
+		if !severityAllowed[plan.Severity] {
+			return OutagePlan{}, fmt.Errorf("Gemini outage plan used an unsupported severity")
+		}
+		plan.Provider = model
+		return plan, nil
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return OutagePlan{}, fmt.Errorf("Gemini outage generation returned HTTP %d: %s", resp.StatusCode, formatErrorMessage(resp.StatusCode, rawBody))
+	if lastErr != nil {
+		return OutagePlan{}, lastErr
 	}
-	var raw struct {
-		Candidates []struct {
-			Content struct {
-				Parts []struct {
-					Text string `json:"text"`
-				} `json:"parts"`
-			} `json:"content"`
-		} `json:"candidates"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
-		return OutagePlan{}, err
-	}
-	if len(raw.Candidates) == 0 || len(raw.Candidates[0].Content.Parts) == 0 {
-		return OutagePlan{}, fmt.Errorf("Gemini outage generation returned no candidates")
-	}
-	text := strings.TrimSpace(raw.Candidates[0].Content.Parts[0].Text)
-	text = strings.TrimSpace(strings.TrimPrefix(text, "```json"))
-	text = strings.TrimSpace(strings.TrimSuffix(text, "```"))
-	var plan OutagePlan
-	if err := json.Unmarshal([]byte(text), &plan); err != nil {
-		return OutagePlan{}, fmt.Errorf("Gemini outage generation returned invalid JSON")
-	}
-	severity := strings.TrimSpace(plan.Severity)
-	severityLower := strings.ToLower(severity)
-	switch {
-	case strings.Contains(severityLower, "catastrophic"):
-		severity = "Catastrophic"
-	case strings.Contains(severityLower, "critical"):
-		severity = "Critical"
-	case strings.Contains(severityLower, "major"):
-		severity = "Major"
-	case strings.Contains(severityLower, "moderate"):
-		severity = "Moderate"
-	case strings.Contains(severityLower, "minor"):
-		severity = "Minor"
-	}
-	plan.Severity = severity
-	scenarioLower := strings.ToLower(strings.TrimSpace(plan.Scenario))
-	switch {
-	case strings.Contains(scenarioLower, "complete novastore outage"), strings.Contains(scenarioLower, "complete nova store outage"):
-		plan.Scenario = "Complete NovaStore outage"
-	case strings.Contains(scenarioLower, "region-level"), strings.Contains(scenarioLower, "region level"), strings.Contains(scenarioLower, "service degradation"):
-		plan.Scenario = "Region-level service degradation"
-	case strings.Contains(scenarioLower, "replica failure"), strings.Contains(scenarioLower, "replica"):
-		plan.Scenario = "NovaStore replica failure"
-	case strings.Contains(scenarioLower, "panic"), strings.Contains(scenarioLower, "checkout process"):
-		plan.Scenario = "Checkout process panic"
-	case strings.Contains(scenarioLower, "slow checkout"), strings.Contains(scenarioLower, "slow response"):
-		plan.Scenario = "Slow checkout response"
-	}
-	targetLower := strings.ToLower(strings.TrimSpace(plan.Target))
-	if targetLower == "demo-store" || targetLower == "demo store" || targetLower == "novastore" || targetLower == "nova-store" {
-		plan.Target = "demo-store"
-	}
-	allowed := map[string]bool{
-		"Slow checkout response":           true,
-		"Checkout process panic":           true,
-		"NovaStore replica failure":        true,
-		"Region-level service degradation": true,
-		"Complete NovaStore outage":        true,
-	}
-	if !allowed[plan.Scenario] || plan.Target != "demo-store" {
-		return OutagePlan{}, fmt.Errorf("Gemini outage plan used an unsupported scenario or target")
-	}
-	severityAllowed := map[string]bool{"Minor": true, "Moderate": true, "Major": true, "Critical": true, "Catastrophic": true}
-	if !severityAllowed[plan.Severity] {
-		return OutagePlan{}, fmt.Errorf("Gemini outage plan used an unsupported severity")
-	}
-	plan.Provider = model
-	return plan, nil
+	return OutagePlan{}, errors.New(aiDisabledReason)
 }
 
 func fallbackDiagnosis(telemetry string) Diagnosis {
@@ -302,6 +515,12 @@ func fallbackDiagnosis(telemetry string) Diagnosis {
 
 // AnalyzeIncident uses structured LLM reasoning with deterministic action guardrails.
 func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(string)) Diagnosis {
+	if disabled, reason := IsAIDisabled(); disabled {
+		diag := fallbackDiagnosis(telemetry)
+		diag.Reasoning = reason
+		diag.Provider = "gemini-error"
+		return diag
+	}
 	apiKey := geminiAPIKey()
 	if apiKey == "" {
 		return fallbackDiagnosis(telemetry)
@@ -321,108 +540,156 @@ func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(s
 		},
 	})
 
-	model := CurrentGeminiModel()
-	url := "https://generativelanguage.googleapis" + ".com/v1beta/models/" + model + ":streamGenerateContent?alt=sse&key=" + apiKey
-	req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
+	pool := GetModelsPool()
+	for attempt := 0; attempt < len(pool); attempt++ {
+		model := CurrentGeminiModel()
+		url := "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":streamGenerateContent?alt=sse&key=" + apiKey
+		req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
+		if err != nil {
+			return fallbackDiagnosis(telemetry)
+		}
+		req.Header.Set("Content-Type", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		safeErr := redactGeminiError(err)
-		return Diagnosis{RootCause: "LLM request failed", Action: "none", Reasoning: safeErr.Error(), Provider: "gemini-error"}
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return Diagnosis{RootCause: "Gemini API returned an error", Action: "none", Reasoning: fmt.Sprintf("HTTP %d: %s", resp.StatusCode, formatErrorMessage(resp.StatusCode, rawBody)), Provider: "gemini-error"}
-	}
-
-	type streamChunk struct {
-		Candidates []struct {
-			Content struct {
-				Parts []struct {
-					Text    string `json:"text"`
-					Thought bool   `json:"thought"`
-				} `json:"parts"`
-			} `json:"content"`
-		} `json:"candidates"`
-	}
-	var thinkingParts []string
-	var responseParts []string
-	scanner := bufio.NewScanner(resp.Body)
-	scanner.Buffer(make([]byte, 1024), 1024*1024)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if !strings.HasPrefix(line, "data:") {
-			continue
-		}
-		payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-		if payload == "" || payload == "[DONE]" {
-			continue
-		}
-		var chunk streamChunk
-		if err := json.Unmarshal([]byte(payload), &chunk); err != nil {
-			continue
-		}
-		if len(chunk.Candidates) == 0 {
-			continue
-		}
-		for _, part := range chunk.Candidates[0].Content.Parts {
-			text := strings.TrimSpace(part.Text)
-			if text == "" {
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			if isRateLimitError(0, nil, err) {
+				nextModel, rotErr := MarkModelRateLimited(model)
+				if rotErr != nil {
+					diag := fallbackDiagnosis(telemetry)
+					diag.Reasoning = aiDisabledReason
+					diag.Provider = "gemini-error"
+					return diag
+				}
+				log.Printf("Gemini model %s rate-limited; automatically switching to %s", model, nextModel)
 				continue
 			}
-			if part.Thought {
-				thinkingParts = append(thinkingParts, text)
-				if len(onThinking) > 0 && onThinking[0] != nil {
-					onThinking[0](strings.TrimSpace(strings.Join(thinkingParts, "")))
+			safeErr := redactGeminiError(err)
+			return Diagnosis{RootCause: "LLM request failed", Action: "none", Reasoning: safeErr.Error(), Provider: "gemini-error"}
+		}
+
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+			resp.Body.Close()
+			if isRateLimitError(resp.StatusCode, rawBody, nil) {
+				nextModel, rotErr := MarkModelRateLimited(model)
+				if rotErr != nil {
+					diag := fallbackDiagnosis(telemetry)
+					diag.Reasoning = aiDisabledReason
+					diag.Provider = "gemini-error"
+					return diag
 				}
-			} else {
-				responseParts = append(responseParts, text)
+				log.Printf("Gemini model %s rate-limited (HTTP %d); automatically switching to %s", model, resp.StatusCode, nextModel)
+				continue
+			}
+			return Diagnosis{RootCause: "Gemini API returned an error", Action: "none", Reasoning: fmt.Sprintf("HTTP %d: %s", resp.StatusCode, formatErrorMessage(resp.StatusCode, rawBody)), Provider: "gemini-error"}
+		}
+
+		type streamChunk struct {
+			Candidates []struct {
+				Content struct {
+					Parts []struct {
+						Text    string `json:"text"`
+						Thought bool   `json:"thought"`
+					} `json:"parts"`
+				} `json:"content"`
+			} `json:"candidates"`
+		}
+		var thinkingParts []string
+		var responseParts []string
+		scanner := bufio.NewScanner(resp.Body)
+		scanner.Buffer(make([]byte, 1024), 1024*1024)
+		for scanner.Scan() {
+			line := strings.TrimSpace(scanner.Text())
+			if !strings.HasPrefix(line, "data:") {
+				continue
+			}
+			payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+			if payload == "" || payload == "[DONE]" {
+				continue
+			}
+			var chunk streamChunk
+			if err := json.Unmarshal([]byte(payload), &chunk); err != nil {
+				continue
+			}
+			if len(chunk.Candidates) == 0 {
+				continue
+			}
+			for _, part := range chunk.Candidates[0].Content.Parts {
+				if part.Text == "" {
+					continue
+				}
+				if part.Thought {
+					thinkingParts = append(thinkingParts, part.Text)
+					if len(onThinking) > 0 && onThinking[0] != nil {
+						onThinking[0](strings.TrimSpace(strings.Join(thinkingParts, "")))
+					}
+				} else {
+					responseParts = append(responseParts, part.Text)
+				}
 			}
 		}
-	}
-	if err := scanner.Err(); err != nil {
-		return Diagnosis{RootCause: "Gemini thinking stream failed", Action: "none", Reasoning: err.Error(), Provider: "gemini-error"}
-	}
-
-	var diag Diagnosis
-	diag.Thinking = strings.TrimSpace(strings.Join(thinkingParts, ""))
-	diag.Response = strings.TrimSpace(strings.Join(responseParts, ""))
-	if err := json.Unmarshal([]byte(diag.Response), &diag); err != nil {
-		return Diagnosis{
-			RootCause: "Gemini returned invalid structured output",
-			Action:    "none",
-			Reasoning: err.Error(),
-			Provider:  "gemini-error",
-			Thinking:  diag.Thinking,
-			Response:  diag.Response,
+		scanErr := scanner.Err()
+		resp.Body.Close()
+		if scanErr != nil {
+			return Diagnosis{RootCause: "Gemini thinking stream failed", Action: "none", Reasoning: scanErr.Error(), Provider: "gemini-error"}
 		}
-	}
-	if strings.TrimSpace(diag.RootCause) == "" {
-		return Diagnosis{RootCause: "Gemini returned no diagnosis", Action: "none", Reasoning: "Missing root_cause in structured response", Provider: "gemini-error"}
-	}
-	diag.Provider = model
 
-	if strings.TrimSpace(diag.What) == "" {
-		contextDiag := fallbackDiagnosis(telemetry)
-		diag.What = contextDiag.What
-	}
-	if strings.TrimSpace(diag.Broke) == "" {
-		contextDiag := fallbackDiagnosis(telemetry)
-		diag.Broke = contextDiag.Broke
-	}
-	if strings.TrimSpace(diag.Fix) == "" {
-		contextDiag := fallbackDiagnosis(telemetry)
-		diag.Fix = contextDiag.Fix
+		thinkingStr := strings.TrimSpace(strings.Join(thinkingParts, ""))
+		responseStr := strings.TrimSpace(strings.Join(responseParts, ""))
+		var diag Diagnosis
+		if err := json.Unmarshal([]byte(responseStr), &diag); err != nil {
+			return Diagnosis{
+				RootCause: "Gemini returned invalid structured output",
+				Action:    "none",
+				Reasoning: err.Error(),
+				Provider:  "gemini-error",
+				Thinking:  thinkingStr,
+				Response:  responseStr,
+			}
+		}
+		if diag.Thinking == "" {
+			diag.Thinking = thinkingStr
+		}
+		diag.Response = responseStr
+				Provider:  "gemini-error",
+				Thinking:  thinkingStr,
+				Response:  responseStr,
+			}
+		}
+		if diag.Thinking == "" {
+			diag.Thinking = thinkingStr
+		}
+		diag.Response = responseStr
+		if strings.TrimSpace(diag.RootCause) == "" {
+			return Diagnosis{RootCause: "Gemini returned no diagnosis", Action: "none", Reasoning: "Missing root_cause in structured response", Provider: "gemini-error"}
+		}
+		diag.Provider = model
+
+		if strings.TrimSpace(diag.What) == "" {
+			contextDiag := fallbackDiagnosis(telemetry)
+			diag.What = contextDiag.What
+		}
+		if strings.TrimSpace(diag.Broke) == "" {
+			contextDiag := fallbackDiagnosis(telemetry)
+			diag.Broke = contextDiag.Broke
+		}
+		if strings.TrimSpace(diag.Fix) == "" {
+			contextDiag := fallbackDiagnosis(telemetry)
+			diag.Fix = contextDiag.Fix
+		}
+
+		// Deterministic Safety Guardrail: enforce strict allowlist of permitted actions
+		switch diag.Action {
+		case "restart_pod", "scale_up", "none":
+		default:
+			diag.Action = "none"
+			diag.Reasoning += " [Blocked by policy guardrail: unrecognized action]"
+		}
+		return diag
 	}
 
-	// Deterministic Safety Guardrail: enforce strict allowlist of permitted actions
-	switch diag.Action {
-	case "restart_pod", "scale_up", "none":
-	default:
-		diag.Action = "none"
-		diag.Reasoning += " [Blocked by policy guardrail: unrecognized action]"
-	}
+	diag := fallbackDiagnosis(telemetry)
+	diag.Reasoning = aiDisabledReason
+	diag.Provider = "gemini-error"
 	return diag
 }

@@ -457,31 +457,25 @@
 
     @media (min-width:761px) {
       #incidents {
-        position: fixed;
-        top: 76px;
-        right: 24px;
-        bottom: 24px;
-        width: clamp(320px, 32.4vw, 470px);
-        height: auto;
-        min-height: 420px;
         display: flex;
-        flex-direction: column
+        flex-direction: column;
+        min-height: 420px;
       }
 
       .layout {
-        grid-template-columns: minmax(480px, 1fr) clamp(320px, 32.4vw, 470px)
+        grid-template-columns: minmax(480px, 1.55fr) minmax(320px, .75fr);
       }
 
       #incidents .incidents {
         flex: 1;
         min-height: 0;
         overflow-y: auto;
-        overscroll-behavior: contain
+        overscroll-behavior: contain;
       }
 
       #incidents .incident.active {
         box-shadow: 0 8px 18px rgba(0, 0, 0, .32);
-        border-color: #60a5fa
+        border-color: #60a5fa;
       }
     }
 
@@ -3442,25 +3436,16 @@
   </div>
   <script>
     function esc(v) { return String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])) }
-    const streamedThinking = new Map();
-    let demoSpeed = 0.5;
-    function animateThinking(pre, thinking, incidentKey) {
-      const key = incidentKey + '|thinking';
-      const state = streamedThinking.get(key) || { shown: 0, full: '', timer: null };
+    function animateThinking(pre, thinking, incidentKey, isLive = false) {
       const full = String(thinking || '');
-      state.full = full;
-      if (state.timer) clearInterval(state.timer);
-      pre.classList.add('streaming');
-      state.timer = setInterval(() => {
-        state.shown = Math.min(full.length, state.shown + 3);
-        pre.textContent = full.slice(0, state.shown);
-        if (state.shown >= full.length) {
-          clearInterval(state.timer);
-          state.timer = null;
-          pre.classList.remove('streaming');
-        }
-      }, 18 / demoSpeed);
-      streamedThinking.set(key, state);
+      if (pre.textContent !== full) {
+        pre.textContent = full;
+      }
+      if (isLive) {
+        pre.classList.add('streaming');
+      } else {
+        pre.classList.remove('streaming');
+      }
     }
     function highlightJson(value) {
       let text = String(value ?? '');
@@ -3902,8 +3887,23 @@
       });
       requestAnimationFrame(updateArchitectureLinks);
     }
-    const fadingRecoveredIncidentKeys = new Set();
-    const recoveredIncidentTimers = new Map();
+    let isAITemporarilyDisabled = false;
+    function updateAIDisabledUI(disabled, reason) {
+      isAITemporarilyDisabled = Boolean(disabled);
+      const aiBtn = document.getElementById('ai-chaos-btn');
+      const aiToggle = document.getElementById('auto-chaos');
+      if (aiBtn) {
+        if (isAITemporarilyDisabled) {
+          aiBtn.setAttribute('title', reason || 'AI features temporarily disabled due to rate limits');
+        } else {
+          aiBtn.setAttribute('title', 'Manual mode: generate and inject one random AI-created outage now. This does not enable automatic outages.');
+        }
+      }
+      if (isAITemporarilyDisabled && aiToggle && aiToggle.checked) {
+        aiToggle.checked = false;
+        showToast('AI features temporarily disabled due to rate limits', 'error');
+      }
+    }
 
     function renderIncidents(items, stats) {
       const inc = Array.isArray(items) ? [...items].sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || ''))) : [];
@@ -3912,18 +3912,111 @@
       document.getElementById('metric-recovered').textContent = (Number.isInteger(totals.resolved) ? totals.resolved : 0) + ' recovered';
       if (inc.length) document.getElementById('metric-mttr').textContent = (inc[0].mttr_ms / 1000).toFixed(2) + ' s';
       const el = document.getElementById('incident-list');
-      if (!inc.length) return;
-      const previousScroll = el.scrollTop;
-      const visibleIncidents = inc.filter(i => {
-        const target = i.target_name || friendlyTarget(i.target_pod || '');
-        const key = `${i.timestamp || ''}|${target}|${i.scenario || ''}`;
-        return !fadingRecoveredIncidentKeys.has(key);
-      });
-      if (!visibleIncidents.length) {
-        el.innerHTML = '<div class="empty">No active incidents.</div>';
-        el.scrollTop = previousScroll;
+      if (!inc.length) {
+        el.innerHTML = '<div class="empty">No incidents recorded.<br>Trigger an outage to begin.</div>';
         return;
       }
+      function updateAIAgentMarker(newest) {
+        if (!newest) return;
+        const newestTarget = newest.target_name || friendlyTarget(newest.target_pod || '');
+        const newestKey = `${newest.timestamp || ''}|${newestTarget}|${newest.scenario || ''}`;
+        const newestRecovered = Boolean(newest.auto_healed) || /^recovered$/i.test(String(newest.status || ''));
+        const newestInvestigating = /^(triage in progress|outage active|gemini triaging|recovery in progress)$/i.test(String(newest.status || ''));
+        if (newestInvestigating && aiAgentIncidentKey !== newestKey) {
+          aiAgentIncidentKey = newestKey;
+          const thought = String(newest.diagnosis?.ai_thinking || newest.diagnosis?.thinking || '');
+          const targetPod = String(newest.target_pod || '');
+          const phase = String(newest.status || '').toLowerCase();
+          setAIAgentState('working', thought
+            ? ('Gemini · ' + thought.slice(0, 70) + (thought.length > 70 ? '…' : ''))
+            : 'Gemini · triaging pod', targetPod, phase);
+        } else if (newestRecovered && aiAgentIncidentKey === newestKey) {
+          setAIAgentState('complete', 'Gemini · recovery verified');
+          aiAgentIncidentKey = '';
+        }
+      }
+
+      const existingArticles = el.querySelectorAll('.incident');
+      const canUpdateInPlace = existingArticles.length > 0 &&
+        existingArticles.length === inc.length &&
+        [...existingArticles].every((art, idx) => {
+          const expectedKey = `${inc[idx].timestamp || ''}|${inc[idx].target_name || friendlyTarget(inc[idx].target_pod || '')}|${inc[idx].scenario || ''}`;
+          return art.dataset.incidentKey === expectedKey || (inc[idx].id && art.dataset.incidentId === inc[idx].id);
+        });
+
+      if (canUpdateInPlace) {
+        inc.forEach((i, index) => {
+          const article = existingArticles[index];
+          const d = i.diagnosis || {};
+          const state = i.status || (i.auto_healed ? 'RECOVERED' : 'REMEDIATION BLOCKED');
+          const recovered = Boolean(i.auto_healed) || /^recovered$/i.test(state);
+          const investigating = /^(triage in progress|outage active|gemini triaging|recovery in progress)$/i.test(state);
+          const activeState = state.toLowerCase();
+          const incidentPhase = recovered ? 'recovered' : activeState === 'outage active' ? 'active' : activeState === 'gemini triaging' ? 'triaging' : activeState === 'recovery in progress' ? 'recovering' : 'blocked';
+          const isActive = index === 0 && !recovered && incidentPhase !== 'blocked';
+          const thinking = String(d.ai_thinking || d.thinking || '');
+          const progress = recovered
+            ? 'Recovery verified'
+            : activeState === 'outage active'
+              ? 'Outage active · waiting for Gemini'
+              : activeState === 'gemini triaging'
+                ? 'Gemini agent is triaging the affected pod'
+                : activeState === 'recovery in progress'
+                  ? 'Recovery agent is applying and verifying the fix'
+                  : 'Review needed';
+
+          article.className = `incident ${recovered ? 'healed' : 'open'} ${incidentPhase}${isActive ? ' active' : ''}`;
+
+          const progEl = article.querySelector('.incident-progress');
+          if (progEl && progEl.textContent !== progress) progEl.textContent = progress;
+
+          const stateRight = article.querySelector('.incident-meta-right');
+          if (stateRight) {
+            const nextBadge = recovered ? '<span class="recovery-check" role="img" aria-label="Recovered">✓</span>' : `<span class="incident-state ${incidentPhase}">${esc(state)}</span>`;
+            const currentBadge = stateRight.querySelector('.recovery-check, .incident-state');
+            if (recovered && !stateRight.querySelector('.recovery-check')) {
+              stateRight.innerHTML = `${nextBadge}<time>${esc(i.timestamp)}</time>`;
+            } else if (!recovered && currentBadge && currentBadge.textContent !== state) {
+              stateRight.innerHTML = `${nextBadge}<time>${esc(i.timestamp)}</time>`;
+            }
+          }
+
+          let pre = article.querySelector('.ai-thinking-stream');
+          if (thinking) {
+            if (pre) {
+              if (pre.textContent !== thinking) {
+                pre.textContent = thinking;
+              }
+              if (investigating) {
+                pre.classList.add('streaming');
+              } else {
+                pre.classList.remove('streaming');
+              }
+            } else {
+              const evidence = article.querySelector('.incident-evidence');
+              if (evidence) {
+                const thoughtCard = document.createElement('details');
+                thoughtCard.className = 'ai-thought-card';
+                thoughtCard.open = true;
+                thoughtCard.innerHTML = `<summary>Gemini thinking process</summary><pre class="ai-thinking-stream${investigating ? ' streaming' : ''}">${esc(thinking)}</pre>`;
+                evidence.prepend(thoughtCard);
+              }
+            }
+          } else if (pre) {
+            pre.closest('.ai-thought-card')?.remove();
+          }
+
+          const timeline = Array.isArray(i.timeline) ? i.timeline : [];
+          const timelineList = article.querySelector('.ai-timeline');
+          if (timelineList && timeline.length && timelineList.children.length !== timeline.length) {
+            timelineList.innerHTML = timeline.map(step => `<li>${esc(step)}</li>`).join('');
+          }
+        });
+        updateAIAgentMarker(inc[0]);
+        return;
+      }
+
+      const previousScroll = el.scrollTop;
       const openSections = new Map();
       el.querySelectorAll('.incident').forEach(article => {
         const key = article.dataset.incidentKey;
@@ -3933,7 +4026,7 @@
         });
         openSections.set(key, open);
       });
-      el.innerHTML = visibleIncidents.map((i, index) => {
+      el.innerHTML = inc.map((i, index) => {
         const d = i.diagnosis || {};
         const state = i.status || (i.auto_healed ? 'RECOVERED' : 'REMEDIATION BLOCKED');
         const target = i.target_name || friendlyTarget(i.target_pod || '');
@@ -3992,8 +4085,8 @@
         const severityClass = String(severity || 'outage').toLowerCase().replace(/[^a-z0-9]+/g, '-');
         const incidentKey = `${i.timestamp || ''}|${target}|${i.scenario || ''}`;
         const isActive = index === 0 && !recovered && incidentPhase !== 'blocked';
-        return `<article class="incident ${recovered ? 'healed' : 'open'} ${typeof incidentPhase === 'string' ? incidentPhase : ''}${isActive ? ' active' : ''}" data-incident-key="${esc(incidentKey)}">
-      <div class="incmeta"><strong><span class="incident-number">${String(visibleIncidents.length - index).padStart(2, '0')}</span><span class="incident-severity severity-${esc(severityClass)}">${esc(severity || 'Outage')}</span><span class="incident-kind">${esc(scenarioName)}</span></strong><span class="incident-meta-right">${recovered ? '<span class="recovery-check" role="img" aria-label="Recovered">✓</span>' : `<span class="incident-state ${incidentPhase}">${esc(state)}</span>`}<time>${esc(i.timestamp)}</time></span></div>
+        return `<article class="incident ${recovered ? 'healed' : 'open'} ${typeof incidentPhase === 'string' ? incidentPhase : ''}${isActive ? ' active' : ''}" data-incident-id="${esc(i.id || '')}" data-incident-key="${esc(incidentKey)}">
+      <div class="incmeta"><strong><span class="incident-number">${String(inc.length - index).padStart(2, '0')}</span><span class="incident-severity severity-${esc(severityClass)}">${esc(severity || 'Outage')}</span><span class="incident-kind">${esc(scenarioName)}</span></strong><span class="incident-meta-right">${recovered ? '<span class="recovery-check" role="img" aria-label="Recovered">✓</span>' : `<span class="incident-state ${incidentPhase}">${esc(state)}</span>`}<time>${esc(i.timestamp)}</time></span></div>
       <p><strong>${esc(target)}</strong> · ${esc(i.scenario || 'NovaStore outage')}</p>
       <div class="incident-progress">${esc(progress)}</div>
       ${providerLabel ? `<div class="ai-agent-label"><span class="gemini-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c1.3 5.1 4.7 8.5 9.8 9.8-5.1 1.3-8.5 4.7-9.8 9.8C10.7 16.7 7.3 13.3 2.2 12 7.3 10.7 10.7 7.3 12 2.2Z"/><circle cx="12" cy="12" r="1.4"/></svg></span><span>${esc(providerLabel)}<small>AI agent analysis</small></span></div>` : ''}
@@ -4005,52 +4098,17 @@
       <div class="incident-evidence">
         ${timeline.length ? `<details><summary>AI activity timeline</summary><ol class="ai-timeline">${timeline.map(step => `<li>${esc(step)}</li>`).join('')}</ol></details>` : ''}
         ${reasoning ? `<details><summary>AI reasoning</summary><pre>${esc(reasoning)}</pre></details>` : ''}
-        ${thinking && provider.startsWith('gemini') ? `<details class="ai-thought-card" open><summary>Gemini thinking process</summary><pre class="ai-thinking-stream" data-thinking="${esc(thinking)}"></pre></details>` : ''}
+        ${thinking && provider.startsWith('gemini') ? `<details class="ai-thought-card" open><summary>Gemini thinking process</summary><pre class="ai-thinking-stream${investigating ? ' streaming' : ''}">${esc(thinking)}</pre></details>` : ''}
         ${response ? `<details><summary>${provider === 'deterministic-fallback' ? 'Built-in analysis response' : 'Gemini response'}</summary><pre class="json-code">${highlightJson(response)}</pre></details>` : ''}
       </div>
     </article>`;
       }).join('');
       el.scrollTop = previousScroll;
-      el.querySelectorAll('.incident.recovered').forEach(article => {
-        const key = article.dataset.incidentKey;
-        if (recoveredIncidentTimers.has(key)) return;
-        const timer = setTimeout(() => {
-          const card = [...el.querySelectorAll('.incident')].find(item => item.dataset.incidentKey === key);
-          card?.classList.add('recovery-fade');
-          setTimeout(() => {
-            fadingRecoveredIncidentKeys.add(key);
-            const currentCard = [...el.querySelectorAll('.incident')].find(item => item.dataset.incidentKey === key);
-            currentCard?.remove();
-            if (!el.querySelector('.incident')) {
-              el.innerHTML = '<div class="empty">No active incidents.</div>';
-            }
-            recoveredIncidentTimers.delete(key);
-          }, 900);
-        }, 2200);
-        recoveredIncidentTimers.set(key, timer);
-      });
-      const newest = inc[0];
-      if (newest) {
-        const newestTarget = newest.target_name || friendlyTarget(newest.target_pod || '');
-        const newestKey = `${newest.timestamp || ''}|${newestTarget}|${newest.scenario || ''}`;
-        const newestRecovered = Boolean(newest.auto_healed) || /^recovered$/i.test(String(newest.status || ''));
-        const newestInvestigating = /^(triage in progress|outage active|gemini triaging|recovery in progress)$/i.test(String(newest.status || ''));
-        if (newestInvestigating && aiAgentIncidentKey !== newestKey) {
-          aiAgentIncidentKey = newestKey;
-          const thought = String(newest.diagnosis?.ai_thinking || newest.diagnosis?.thinking || '');
-          const targetPod = String(newest.target_pod || '');
-          const phase = String(newest.status || '').toLowerCase();
-          setAIAgentState('working', thought
-            ? ('Gemini · ' + thought.slice(0, 70) + (thought.length > 70 ? '…' : ''))
-            : 'Gemini · triaging pod', targetPod, phase);
-        } else if (newestRecovered && aiAgentIncidentKey === newestKey) {
-          setAIAgentState('complete', 'Gemini · recovery verified');
-          aiAgentIncidentKey = '';
-        }
-      }
+      updateAIAgentMarker(inc[0]);
       el.querySelectorAll('.ai-thinking-stream').forEach(pre => {
         const article = pre.closest('.incident');
-        animateThinking(pre, pre.dataset.thinking || '', article?.dataset.incidentKey || '');
+        const isLive = article?.classList.contains('active') || article?.classList.contains('triaging') || article?.classList.contains('recovering');
+        animateThinking(pre, pre.textContent, article?.dataset.incidentKey || '', Boolean(isLive));
       });
       el.querySelectorAll('.incident').forEach(article => {
         const open = openSections.get(article.dataset.incidentKey);
@@ -4218,6 +4276,10 @@
         : source === 'Manual AI outage'
           ? 'AI-induced outage - '
           : '';
+      if (aiGenerated && isAITemporarilyDisabled) {
+        showToast(prefix + 'AI features temporarily disabled due to rate limits', 'error');
+        return;
+      }
       activeOutages++;
       b.setAttribute('aria-busy', 'true');
       showToast(prefix + 'Outage injection started', 'busy');
@@ -4255,6 +4317,9 @@
           message = 'Outage request timed out';
         } else if (/gemini api key is not configured/i.test(detail)) {
           message = 'AI outage unavailable: Gemini API key is not configured';
+        } else if (/rate limit|ratelimit|quota exceeded|exceeded your current quota|429|temporarily disabled/i.test(detail)) {
+          message = 'AI features temporarily disabled due to rate limits';
+          updateAIDisabledUI(true, message);
         } else if (/model.*no longer available|not_found|404/i.test(detail)) {
           message = 'AI outage unavailable: Gemini model unavailable or retired';
         } else if (/unsupported scenario|unsupported severity|invalid json/i.test(detail)) {
@@ -4277,6 +4342,9 @@
           const d = JSON.parse(e.data);
           renderPods(d.pods);
           renderIncidents(d.incidents, d.stats);
+          if (typeof d.ai_disabled !== 'undefined') {
+            updateAIDisabledUI(d.ai_disabled, d.ai_reason);
+          }
           document.getElementById('last-update').textContent = 'Last update ' + new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date());
         } catch (_) { }
       };
@@ -4341,7 +4409,7 @@
     setInterval(loadBuildInfo, 30000);
     setInterval(() => {
       const enabled = document.getElementById('auto-chaos')?.checked;
-      if (enabled && !document.querySelector('.outage[aria-busy=\"true\"]')) {
+      if (enabled && !isAITemporarilyDisabled && !document.querySelector('.outage[aria-busy=\"true\"]')) {
         simulateOutage(true, 'AI chaos');
       }
     }, 45000);
