@@ -76,3 +76,32 @@ For incident and Kubernetes changes, also run the targeted package tests:
 ```bash
 go test ./cmd/server ./internal/k8s ./internal/ai
 ```
+
+## Commit and release conventions
+
+All commits in this repository MUST strictly follow the [Conventional Commits](https://www.conventionalcommits.org/) specification. Non-conforming commits fail CI and block release publishing.
+
+### Differentiating regular pushes from breaking changes
+
+1. **Breaking changes (MAJOR version bump, e.g. `v1.4.2` → `v2.0.0`)**:
+   - Any modification that alters public API contracts, breaks backward compatibility in Kubernetes manifests, changes JSON schemas, or modifies behavior relied upon by clients or scripts.
+   - **Syntax**: Place an exclamation mark `!` before the colon:
+     - `feat!: <description>`
+     - `fix(ai)!: <description>`
+     - `refactor!: <description>`
+   - **Alternative**: Add `BREAKING CHANGE: <details>` in the commit body.
+   - Breaking changes are highlighted in `CHANGELOG.md` under `💥 Breaking Changes` and trigger a major release.
+
+2. **Regular pushes (MINOR / PATCH version bump)**:
+   - `feat: <description>` — New features (bumps **MINOR**, e.g. `v1.0.0` → `v1.1.0`).
+   - `fix: <description>` — Bug fixes (bumps **PATCH**, e.g. `v1.0.0` → `v1.0.1`).
+   - `refactor: <description>` — Refactoring without behavioral change (bumps **PATCH**).
+   - `perf: <description>` — Performance improvements (bumps **PATCH**).
+   - `chore: <description>` — Maintenance, dependencies, or tools (bumps **PATCH**).
+   - `docs: <description>`, `test: <description>`, `ci: <description>` — Supporting changes.
+
+### Automated validation & failure
+
+- Automated release validation runs via `scripts/release.py` on push.
+- If any commit does not conform to the syntax `<type>(<scope>): <subject>` or `<type>!: <subject>`, the validation script terminates with exit code `1` and fails CI.
+- Never author or push free-form commit messages.

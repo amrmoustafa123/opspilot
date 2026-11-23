@@ -76,7 +76,50 @@ def get_commits_since(tag):
     return commits
 
 
+CONVENTIONAL_REGEX = re.compile(
+    r'^(feat|fix|refactor|perf|style|test|docs|chore|ci|build)(\([a-zA-Z0-9_\-\.\/ ]+\))?(!)?:\s+.+$'
+)
+
+
+def validate_conventional_commits(commits):
+    invalid = []
+    for c in commits:
+        subj = c["subject"].strip()
+        if subj.startswith("chore(release):") or "[skip ci]" in subj:
+            continue
+        if not CONVENTIONAL_REGEX.match(subj):
+            invalid.append(c)
+
+    if invalid:
+        print("\n" + "=" * 65)
+        print("❌ COMMIT VALIDATION FAILED")
+        print("The following commit(s) do NOT adhere to Conventional Commits:")
+        print("=" * 65)
+        for c in invalid:
+            print(f"  - [{c['hash'][:7]}] {c['subject']}")
+        print("\nRequired Format:")
+        print("  <type>(<optional-scope>): <description>")
+        print("\nAllowed Types:")
+        print("  feat     : New feature (triggers MINOR version bump, e.g. v1.1.0)")
+        print("  fix      : Bug fix (triggers PATCH version bump, e.g. v1.0.1)")
+        print("  refactor : Code change with no new feature or fix (PATCH bump)")
+        print("  perf     : Performance improvement (PATCH bump)")
+        print("  chore    : Build/tooling/dependency updates (PATCH bump)")
+        print("  docs     : Documentation changes only (PATCH bump)")
+        print("  test     : Adding or updating tests (PATCH bump)")
+        print("  ci       : CI/CD configuration (PATCH bump)")
+        print("  style    : Formatting/styling with no logic change (PATCH bump)")
+        print("\nBreaking Changes (triggers MAJOR version bump, e.g. v2.0.0):")
+        print("  Add '!' immediately before the colon:")
+        print("    feat!: redesign chaos API endpoint")
+        print("    fix(ai)!: change error JSON response structure")
+        print("  OR include 'BREAKING CHANGE: <explanation>' in the commit body.")
+        print("=" * 65 + "\n")
+        sys.exit(1)
+
+
 def categorize_commits(commits):
+    validate_conventional_commits(commits)
     breaking = []
     features = []
     fixes = []

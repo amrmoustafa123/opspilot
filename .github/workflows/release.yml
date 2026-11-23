@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - 'CHANGELOG.md'
       - '.github/workflows/release.yml'
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: write
@@ -25,8 +27,14 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Auto-Version, Update Changelog & Publish Release
+      - name: Validate Commits & Publish Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 scripts/release.py
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "Running commit validation in dry-run mode for PR..."
+            python3 scripts/release.py --dry-run
+          else
+            echo "Running automated versioning, changelog generation and release publishing..."
+            python3 scripts/release.py
+          fi

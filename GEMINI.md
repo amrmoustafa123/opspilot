@@ -33,3 +33,36 @@ When working in this repository, first read and follow `AGENTS.md`.
   verified.
 - Preserve `Remediation blocked` when no healthy replacement or bounded recovery
   could be verified.
+
+## Commit conventions and release publishing
+
+All commits in this repository MUST strictly follow [Conventional Commits](https://www.conventionalcommits.org/). Any commit that does not follow this format will fail CI validation immediately.
+
+### Differentiating regular pushes and breaking changes
+
+- **Regular pushes**:
+  - `feat: <description>` — New feature (triggers **MINOR** release bump, e.g. `v1.1.0`).
+  - `fix: <description>` — Bug fix (triggers **PATCH** release bump, e.g. `v1.0.1`).
+  - `refactor: <description>` — Code change that neither fixes a bug nor adds a feature (**PATCH** bump).
+  - `perf: <description>` — Performance improvement (**PATCH** bump).
+  - `chore: <description>` — Build, tool, or dependency update (**PATCH** bump).
+  - `docs: <description>`, `test: <description>`, `style: <description>`, `ci: <description>` — Documentation, test, or CI updates.
+
+- **Breaking changes (MAJOR release bump, e.g. `v2.0.0`)**:
+  Whenever a change breaks existing behavior, API contracts, JSON schemas, or Kubernetes manifests:
+  - Add an exclamation mark `!` immediately before the colon:
+    ```bash
+    git commit -m "feat!: migrate incident analysis schema to v2"
+    git commit -m "fix(api)!: alter chaos injection parameter format"
+    git commit -m "refactor!: replace telemetry WebSocket with SSE"
+    ```
+  - OR include `BREAKING CHANGE: <explanation>` in the commit body:
+    ```bash
+    git commit -m "feat: restructure event stream" -m "BREAKING CHANGE: /api/events now sends typed payload envelopes."
+    ```
+
+### Strict enforcement
+
+- Non-conventional commit messages (e.g. `update code`, `fix bugs`, `wip`, `changed file`) will **fail the release pipeline and CI validation**.
+- When authoring commits, always use the prefix format `<type>(<optional-scope>): <description>`.
+
