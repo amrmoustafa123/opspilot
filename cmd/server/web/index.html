@@ -1308,31 +1308,9 @@
       white-space: nowrap
     }
 
-    .try-demo-controls .outage[aria-busy="true"] {
-      color: transparent;
-      position: relative;
-      pointer-events: none
-    }
-
-    .try-demo-controls .outage[aria-busy="true"]:after {
-      content: "";
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 14px;
-      height: 14px;
-      margin: -8px 0 0 -8px;
-      border: 2px solid currentColor;
-      border-right-color: transparent;
-      border-radius: 50%;
-      animation: button-spin .7s linear infinite;
-      color: #fff1f2
-    }
-
-    @keyframes button-spin {
-      to {
-        transform: rotate(360deg)
-      }
+    .try-demo-controls .outage:active {
+      transform: scale(0.96);
+      filter: brightness(1.15)
     }
 
     .ai-thinking-stream {
@@ -4084,7 +4062,6 @@
       });
     }
     let previewHealth = null;
-    let activeOutages = 0;
     let buildUptimeSeconds = 0;
     let storeEndpointHealthy = null;
     let storePodCount = 0;
@@ -4243,19 +4220,14 @@
         showToast(prefix + 'AI features temporarily disabled due to rate limits', 'error');
         return;
       }
-      // Prevent double-firing while already loading
-      if (b?.getAttribute('aria-busy') === 'true') return;
 
-      function resetBtn() {
-        activeOutages = Math.max(0, activeOutages - 1);
-        if (activeOutages === 0 && b) b.removeAttribute('aria-busy');
+      // Quick visual click feedback without disabling or blocking clicks
+      if (b) {
+        b.style.transform = 'scale(0.95)';
+        setTimeout(() => { b.style.transform = ''; }, 120);
       }
 
-      activeOutages++;
-      b.setAttribute('aria-busy', 'true');
-      // Hard safety: always un-stuck after 30s even if something goes wrong
-      const safetyTimer = setTimeout(resetBtn, 30000);
-      showToast(prefix + 'Outage injection started', 'busy');
+      showToast(prefix + 'Outage injection triggered', 'busy');
       const severity = aiGenerated ? 'random' : severitySelect.value;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 25000);
@@ -4303,8 +4275,6 @@
         showToast(prefix + message, 'error');
       } finally {
         clearTimeout(timeout);
-        clearTimeout(safetyTimer);
-        resetBtn();
       }
     }
     function connectSSE() {
@@ -4371,7 +4341,7 @@
     setInterval(loadBuildInfo, 30000);
     setInterval(() => {
       const enabled = document.getElementById('auto-chaos')?.checked;
-      if (enabled && !isAITemporarilyDisabled && !document.querySelector('.outage[aria-busy=\"true\"]')) {
+      if (enabled && !isAITemporarilyDisabled) {
         simulateOutage(true, 'AI chaos');
       }
     }, 45000);
