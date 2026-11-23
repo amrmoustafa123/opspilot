@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.0.3] - 2026-11-23
+
+### 🛠️ Maintenance & Refactoring
+
+- style: format HTML and CSS in web console UI ([`d18736b`](https://github.com/oceansync/opspilot/commit/d18736bffd5053f6b87a2b6678d2516e324dfe04))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.0.2] - 2026-11-23
 
 ### 🐛 Bug Fixes
