@@ -459,7 +459,7 @@
       #incidents {
         display: flex;
         flex-direction: column;
-        min-height: 420px;
+        align-self: start;
       }
 
       .layout {
@@ -467,10 +467,7 @@
       }
 
       #incidents .incidents {
-        flex: 1;
-        min-height: 0;
-        overflow-y: auto;
-        overscroll-behavior: contain;
+        overflow-y: visible;
       }
 
       #incidents .incident.active {
@@ -2392,18 +2389,6 @@
       transition: border-color .35s ease, background .35s ease, box-shadow .35s ease, transform .35s ease, opacity .35s ease
     }
 
-    .topology-node.draggable {
-      cursor: grab;
-      touch-action: none;
-      user-select: none;
-      z-index: 3
-    }
-
-    .topology-node.dragging {
-      cursor: grabbing;
-      z-index: 20;
-      box-shadow: 0 16px 38px rgba(0, 0, 0, .42)
-    }
 
     .topology-node .node-status {
       transition: background .35s ease, box-shadow .35s ease, transform .35s ease
@@ -3592,59 +3577,9 @@
     }
 
     function setupTopologyDragging(node) {
-      if (!node || node.dataset.draggableReady === 'true') return;
-      node.dataset.draggableReady = 'true';
-      node.classList.add('draggable');
-
-      node.addEventListener('pointerdown', event => {
-        if (event.pointerType === 'mouse' && event.button !== 0) return;
-        const topology = document.getElementById('topology');
-        if (!topology) return;
-
-        const topologyRect = topology.getBoundingClientRect();
-        const nodeRect = node.getBoundingClientRect();
-        const key = node.dataset.podName || node.id;
-        const start = topologyNodePositions.get(key) || { x: 0, y: 0 };
-        node.setPointerCapture(event.pointerId);
-        node.classList.add('dragging');
-
-        const initialX = event.clientX;
-        const initialY = event.clientY;
-
-        const move = moveEvent => {
-          let x = start.x + moveEvent.clientX - initialX;
-          let y = start.y + moveEvent.clientY - initialY;
-          const baseLeft = nodeRect.left - topologyRect.left - start.x;
-          const baseTop = nodeRect.top - topologyRect.top - start.y;
-          x = Math.max(-baseLeft, Math.min(topologyRect.width - baseLeft - nodeRect.width, x));
-          y = Math.max(-baseTop, Math.min(topologyRect.height - baseTop - nodeRect.height, y));
-          topologyNodePositions.set(key, { x, y });
-          node.style.translate = `${x}px ${y}px`;
-          requestAnimationFrame(updateArchitectureLinks);
-        };
-
-        const stop = stopEvent => {
-          node.classList.remove('dragging');
-          if (node.hasPointerCapture(stopEvent.pointerId)) node.releasePointerCapture(stopEvent.pointerId);
-          node.removeEventListener('pointermove', move);
-          node.removeEventListener('pointerup', stop);
-          node.removeEventListener('pointercancel', stop);
-          saveTopologyNodePositions();
-        };
-
-        node.addEventListener('pointermove', move);
-        node.addEventListener('pointerup', stop);
-        node.addEventListener('pointercancel', stop);
-      });
-
-      node.addEventListener('dblclick', () => {
-        const key = node.dataset.podName || node.id;
-        topologyNodePositions.delete(key);
-        node.style.translate = '';
-        saveTopologyNodePositions();
-        requestAnimationFrame(updateArchitectureLinks);
-      });
-      applyTopologyNodePosition(node);
+      // Node dragging disabled — pan is handled by the topology container.
+      // Still apply any saved position so existing stored offsets aren't lost on reload.
+      if (node) applyTopologyNodePosition(node);
     }
 
     async function toggleTopologyFullscreen() {

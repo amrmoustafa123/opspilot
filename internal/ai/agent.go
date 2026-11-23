@@ -651,15 +651,6 @@ func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(s
 			diag.Thinking = thinkingStr
 		}
 		diag.Response = responseStr
-				Provider:  "gemini-error",
-				Thinking:  thinkingStr,
-				Response:  responseStr,
-			}
-		}
-		if diag.Thinking == "" {
-			diag.Thinking = thinkingStr
-		}
-		diag.Response = responseStr
 		if strings.TrimSpace(diag.RootCause) == "" {
 			return Diagnosis{RootCause: "Gemini returned no diagnosis", Action: "none", Reasoning: "Missing root_cause in structured response", Provider: "gemini-error"}
 		}
