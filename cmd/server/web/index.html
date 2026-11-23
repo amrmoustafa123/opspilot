@@ -3677,15 +3677,27 @@
       const agent = document.getElementById('ai-agent');
       const bubble = document.getElementById('ai-agent-bubble');
       if (!agent || !bubble) return;
-      if (agent.parentElement !== document.body) {
-        document.body.appendChild(agent);
+
+      // Always keep agent inside the topology container so it scrolls with the page
+      const topology = document.getElementById('topology');
+      if (topology && agent.parentElement !== topology) {
+        topology.appendChild(agent);
       }
-      agent.style.position = 'fixed';
+      agent.style.position = 'absolute';
       agent.style.zIndex = '100';
       bubble.textContent = message || 'Gemini agent ready';
       agent.classList.toggle('active', mode === 'working' || mode === 'complete');
       agent.classList.toggle('working', mode === 'working');
       agent.classList.toggle('complete', mode === 'complete');
+
+      // Helper: position agent relative to topology container
+      function positionOverElement(el, xFrac, yFrac) {
+        const topologyRect = topology ? topology.getBoundingClientRect() : { left: 0, top: 0 };
+        const elRect = el.getBoundingClientRect();
+        agent.style.left = (elRect.left - topologyRect.left + elRect.width * xFrac) + 'px';
+        agent.style.top  = (elRect.top  - topologyRect.top  + elRect.height * yFrac) + 'px';
+      }
+
       if (mode === 'working') {
         const targetPodNode = targetPod
           ? document.querySelector(`#store-topology [data-pod-name="${CSS.escape(targetPod)}"]`)
@@ -3697,24 +3709,20 @@
         if (target) {
           document.querySelectorAll('.topology-node.scanning').forEach(node => node.classList.remove('scanning'));
           target.classList.add('scanning');
-          const targetBox = target.getBoundingClientRect();
-          agent.style.left = (targetBox.left + targetBox.width * .72) + 'px';
-          agent.style.top = (targetBox.top + targetBox.height * .18) + 'px';
+          positionOverElement(target, .72, .18);
           if (aiAgentFlightTimer) clearTimeout(aiAgentFlightTimer);
           if (phase === 'recovery in progress') {
             aiAgentFlightTimer = setTimeout(() => {
               const activeIncident = document.querySelector('#incident-list .incident.active');
-              if (activeIncident) {
-                const box = activeIncident.getBoundingClientRect();
+              if (activeIncident && topology) {
                 bubble.textContent = 'Gemini · updating incident';
-                agent.style.left = Math.max(20, Math.min(window.innerWidth - 100, box.left + box.width * .76)) + 'px';
-                agent.style.top = Math.max(20, box.top + 18) + 'px';
+                positionOverElement(activeIncident, .76, 0);
               }
             }, 1800 / demoSpeed);
           }
-        } else {
-          agent.style.left = (window.innerWidth * .68) + 'px';
-          agent.style.top = (window.innerHeight * .28) + 'px';
+        } else if (topology) {
+          agent.style.left = (topology.offsetWidth * .68) + 'px';
+          agent.style.top  = (topology.offsetHeight * .28) + 'px';
         }
       } else if (mode === 'complete') {
         document.querySelectorAll('.topology-node.scanning').forEach(node => {
@@ -3723,10 +3731,8 @@
           setTimeout(() => node.classList.remove('repaired'), 1400);
         });
         const activeIncident = document.querySelector('#incident-list .incident.healed') || document.getElementById('incidents');
-        if (activeIncident) {
-          const box = activeIncident.getBoundingClientRect();
-          agent.style.left = Math.max(20, Math.min(window.innerWidth - 100, box.left + box.width * .72)) + 'px';
-          agent.style.top = Math.max(20, box.top + 18) + 'px';
+        if (activeIncident && topology) {
+          positionOverElement(activeIncident, .72, 0);
         }
       }
       if (mode === 'complete') {
