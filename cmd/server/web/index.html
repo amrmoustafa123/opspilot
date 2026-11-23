@@ -25,7 +25,8 @@
       box-sizing: border-box
     }
 
-    html, body {
+    html,
+    body {
       overflow-x: hidden;
       max-width: 100%;
     }
@@ -372,7 +373,7 @@
       box-sizing: border-box;
     }
 
-    .layout > * {
+    .layout>* {
       min-width: 0;
       max-width: 100%;
     }
@@ -501,7 +502,7 @@
         gap: 10px;
       }
 
-      .layout > div:first-child {
+      .layout>div:first-child {
         min-width: 0;
       }
 
@@ -893,7 +894,7 @@
       border: 1px solid #fb7185;
       background: #be123c;
       color: #fff1f2;
-      gap:12px;
+      gap: 12px;
       font-weight: 800;
       box-shadow: 0 0 0 3px rgba(251, 113, 133, .12), 0 8px 20px rgba(190, 18, 60, .28);
       transition: border-color .18s ease, background .18s ease, box-shadow .18s ease, transform .18s ease
@@ -2027,14 +2028,35 @@
     }
 
     @keyframes recovery-card-fade {
-      0% { opacity: 1; transform: translateY(0) scale(1) }
-      100% { opacity: 0; transform: translateY(-8px) scale(.985); max-height: 0; margin: 0; padding-top: 0; padding-bottom: 0 }
+      0% {
+        opacity: 1;
+        transform: translateY(0) scale(1)
+      }
+
+      100% {
+        opacity: 0;
+        transform: translateY(-8px) scale(.985);
+        max-height: 0;
+        margin: 0;
+        padding-top: 0;
+        padding-bottom: 0
+      }
     }
 
     @keyframes recovery-check-pop {
-      0% { transform: scale(.65); opacity: 0 }
-      60% { transform: scale(1.12) }
-      100% { transform: scale(1); opacity: 1 }
+      0% {
+        transform: scale(.65);
+        opacity: 0
+      }
+
+      60% {
+        transform: scale(1.12)
+      }
+
+      100% {
+        transform: scale(1);
+        opacity: 1
+      }
     }
 
     .incident.active {
@@ -3231,9 +3253,9 @@
         <div class="brand-title">
           <img src="/opspilot-logo.svg" alt="OpsPilot logo">
           <div class="title">Reliability Console</div>
+          <div class="live"><i></i><span id="stream-state">Telemetry connecting</span></div>
         </div>
         <div class="toplinks">
-          <div class="live"><i></i><span id="stream-state">Telemetry connecting</span></div>
           <div class="build-info" title="Running build information">
             <span>Uptime <strong id="build-uptime">—</strong></span>
             <span>Commit <strong id="build-commit">Loading</strong></span>
@@ -3320,8 +3342,12 @@
                       </svg>
                     </div>
                     <div class="agent-tools" aria-hidden="true">
-                      <svg class="icon-pencil" viewBox="0 0 24 24"><path d="M14.5 6.5l3-3 3 3-3 3m-3-3-8.5 8.5a2.1 2.1 0 1 0 3 3l8.5-8.5" /></svg>
-                      <svg class="icon-tick" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" /></svg>
+                      <svg class="icon-pencil" viewBox="0 0 24 24">
+                        <path d="M14.5 6.5l3-3 3 3-3 3m-3-3-8.5 8.5a2.1 2.1 0 1 0 3 3l8.5-8.5" />
+                      </svg>
+                      <svg class="icon-tick" viewBox="0 0 24 24">
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
                     </div>
                   </div>
                   <div class="ai-agent-sparks" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -3489,21 +3515,21 @@
     try {
       sessionStorage.removeItem('opspilot-topology-node-positions');
       sessionStorage.removeItem('opspilot-topology-pan');
-    } catch (_) {}
+    } catch (_) { }
     try {
       for (const [key, value] of Object.entries(JSON.parse(sessionStorage.getItem(topologyPositionKey) || '{}'))) {
         if (Number.isFinite(value.x) && Number.isFinite(value.y)) topologyNodePositions.set(key, value);
       }
-    } catch (_) {}
+    } catch (_) { }
     try {
       const savedPan = JSON.parse(sessionStorage.getItem(topologyPanKey) || '{}');
       if (Number.isFinite(savedPan.x) && Number.isFinite(savedPan.y)) topologyPan = savedPan;
-    } catch (_) {}
+    } catch (_) { }
 
     function saveTopologyNodePositions() {
       try {
         sessionStorage.setItem(topologyPositionKey, JSON.stringify(Object.fromEntries(topologyNodePositions)));
-      } catch (_) {}
+      } catch (_) { }
     }
 
     function applyTopologyPan() {
@@ -3515,7 +3541,7 @@
     function saveTopologyPan() {
       try {
         sessionStorage.setItem(topologyPanKey, JSON.stringify(topologyPan));
-      } catch (_) {}
+      } catch (_) { }
     }
 
     function setupTopologyPanning() {
@@ -3676,7 +3702,7 @@
         const topologyRect = topology ? topology.getBoundingClientRect() : { left: 0, top: 0 };
         const elRect = el.getBoundingClientRect();
         agent.style.left = (elRect.left - topologyRect.left + elRect.width * xFrac) + 'px';
-        agent.style.top  = (elRect.top  - topologyRect.top  + elRect.height * yFrac) + 'px';
+        agent.style.top = (elRect.top - topologyRect.top + elRect.height * yFrac) + 'px';
       }
 
       if (mode === 'working') {
@@ -3703,7 +3729,7 @@
           }
         } else if (topology) {
           agent.style.left = (topology.offsetWidth * .68) + 'px';
-          agent.style.top  = (topology.offsetHeight * .28) + 'px';
+          agent.style.top = (topology.offsetHeight * .28) + 'px';
         }
       } else if (mode === 'complete') {
         document.querySelectorAll('.topology-node.scanning').forEach(node => {
@@ -4240,7 +4266,7 @@
         let result = null;
         try {
           result = responseBody ? JSON.parse(responseBody) : null;
-        } catch (_) {}
+        } catch (_) { }
         if (!response.ok) {
           throw new Error(result?.error || responseBody || 'Outage simulation failed');
         }
