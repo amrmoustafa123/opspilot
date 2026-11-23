@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.0.1] - 2026-11-23
+
+### 🛠️ Maintenance & Refactoring
+
+- docs: document commit conventions and enforce strict validation in CI ([`cfe87a7`](https://github.com/oceansync/opspilot/commit/cfe87a708b127b4814f4ede2906df0890f114686))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.0.0] - 2026-11-23
 
 ### 🚀 Features
