@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.0.2] - 2026-11-23
+
+### 🐛 Bug Fixes
+
+- fix(ui): remove loading lock and allow spamming trigger outage for simultaneous faults ([`2ba8c7d`](https://github.com/oceansync/opspilot/commit/2ba8c7d9c9265ecec35ab0029c0e08e62db2021c))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.0.1] - 2026-11-23
 
 ### 🛠️ Maintenance & Refactoring
