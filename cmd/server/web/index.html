@@ -25,6 +25,11 @@
       box-sizing: border-box
     }
 
+    html, body {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+
     body {
       margin: 0;
       background: var(--canvas);
@@ -359,15 +364,26 @@
 
     .layout {
       display: grid;
-      grid-template-columns: minmax(480px, 1.55fr) minmax(320px, .75fr);
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
       gap: 12px;
-      margin-top: 12px
+      margin-top: 12px;
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+
+    .layout > * {
+      min-width: 0;
+      max-width: 100%;
     }
 
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 6px
+      border-radius: 6px;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
     }
 
     .panelhead {
@@ -455,24 +471,43 @@
       background: currentColor
     }
 
-    @media (min-width:761px) {
+    @media (min-width:961px) {
       #incidents {
         display: flex;
         flex-direction: column;
         align-self: start;
+        min-width: 0;
+        max-width: 100%;
       }
 
       .layout {
-        grid-template-columns: minmax(480px, 1.55fr) minmax(320px, .75fr);
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
       }
 
       #incidents .incidents {
         overflow-y: visible;
+        min-width: 0;
       }
 
       #incidents .incident.active {
         box-shadow: 0 8px 18px rgba(0, 0, 0, .32);
         border-color: #60a5fa;
+      }
+    }
+
+    @media (max-width:960px) {
+      .layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+      }
+
+      .layout > div:first-child {
+        min-width: 0;
+      }
+
+      #incidents {
+        width: 100%;
+        min-width: 0;
       }
     }
 
@@ -783,12 +818,16 @@
 
     body {
       background: radial-gradient(circle at top right, #111827 0, #090e14 38%, #080c12 100%);
-      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow-x: hidden
     }
 
     .shell {
       display: block;
-      width: 100%
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      overflow-x: hidden
     }
 
     aside {
@@ -1853,18 +1892,28 @@
 
     .incident {
       padding: 8px 10px;
-      margin-bottom: 6px
+      margin-bottom: 6px;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+      overflow: hidden
     }
 
     .incmeta {
+      display: flex;
+      justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
       margin-bottom: 5px
     }
 
     .incmeta strong {
       display: flex;
       align-items: center;
-      gap: 7px
+      flex-wrap: wrap;
+      gap: 6px;
+      min-width: 0
     }
 
     .incident-number {
@@ -1949,7 +1998,8 @@
       display: flex;
       align-items: center;
       gap: 7px;
-      margin-left: auto
+      margin-left: auto;
+      flex-shrink: 0
     }
 
     .incident-meta-right .incident-state {
