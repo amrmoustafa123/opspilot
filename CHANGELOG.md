@@ -3,6 +3,19 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.0.4] - 2026-11-24
+
+### 🐛 Bug Fixes
+
+- fix: spelling on ai dropdown ([`42d19e3`](https://github.com/oceansync/opspilot/commit/42d19e3bdd2c378765c6ab1b742e62092618e549))
+
+### 🛠️ Maintenance & Refactoring
+
+- chore: add conventional commits precommit hook ([`14628d3`](https://github.com/oceansync/opspilot/commit/14628d3db2691dabd390c1f364c86b9a03ec5536))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.0.3] - 2026-11-23
 
 ### 🛠️ Maintenance & Refactoring
