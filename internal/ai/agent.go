@@ -229,6 +229,27 @@ func redactGeminiError(err error) error {
 	return fmt.Errorf("Gemini request failed: %s", strings.Split(message, "?key=")[0])
 }
 
+// friendlyGeminiError converts a raw Gemini error into a user-safe message
+// that does not leak URLs, connection details, or internal error text to the UI.
+func friendlyGeminiError(err error) string {
+	if err == nil {
+		return ""
+	}
+	detail := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(detail, "context canceled"):
+		return "AI analysis was interrupted"
+	case strings.Contains(detail, "context deadline"), strings.Contains(detail, "deadline exceeded"), strings.Contains(detail, "timeout"):
+		return "AI analysis timed out"
+	case strings.Contains(detail, "connection refused"), strings.Contains(detail, "no such host"), strings.Contains(detail, "network is unreachable"), strings.Contains(detail, "i/o timeout"):
+		return "AI service is temporarily unavailable"
+	case strings.Contains(detail, "unauthorized"), strings.Contains(detail, "401"), strings.Contains(detail, "403"):
+		return "AI service is not configured"
+	default:
+		return "AI analysis failed"
+	}
+}
+
 type Diagnosis struct {
 	RootCause string `json:"root_cause"`
 	Action    string `json:"action"` // Guardrailed: "restart_pod" | "scale_up" | "none"
@@ -564,7 +585,7 @@ func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(s
 				continue
 			}
 			safeErr := redactGeminiError(err)
-			return Diagnosis{RootCause: "LLM request failed", Action: "none", Reasoning: safeErr.Error(), Provider: "gemini-error"}
+			return Diagnosis{RootCause: "LLM request failed", Action: "none", Reasoning: friendlyGeminiError(safeErr), Provider: "gemini-error"}
 		}
 
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -631,7 +652,7 @@ func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(s
 		scanErr := scanner.Err()
 		resp.Body.Close()
 		if scanErr != nil {
-			return Diagnosis{RootCause: "Gemini thinking stream failed", Action: "none", Reasoning: scanErr.Error(), Provider: "gemini-error"}
+			return Diagnosis{RootCause: "Gemini thinking stream failed", Action: "none", Reasoning: friendlyGeminiError(scanErr), Provider: "gemini-error"}
 		}
 
 		thinkingStr := strings.TrimSpace(strings.Join(thinkingParts, ""))
