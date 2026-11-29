@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.2.0] - 2026-11-29
+
+### 🚀 Features
+
+- feat(k8s): add opspilot.amr.csproject.org Ingress with TLS ([`0303179`](https://github.com/oceansync/opspilot/commit/030317914bbb12c2ddc56301847ed3cea365f894))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.1.5] - 2026-11-29
 
 ### 🛠️ Maintenance & Refactoring
