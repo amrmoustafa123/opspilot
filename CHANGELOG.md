@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.1.5] - 2026-11-29
+
+### 🛠️ Maintenance & Refactoring
+
+- docs(readme): replace hardcoded version with dynamic GitHub version badge ([`954ce48`](https://github.com/oceansync/opspilot/commit/954ce48980486f91d99a44e6a30bc9343834a9b1))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.1.0] - 2026-11-29
 
 ### 🚀 Features
