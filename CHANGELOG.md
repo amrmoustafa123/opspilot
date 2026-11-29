@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.1.3] - 2026-11-29
+
+### 🐛 Bug Fixes
+
+- fix(readme): fix mermaid diagram syntax for node labels with parentheses and slashes ([`ba3fe2c`](https://github.com/oceansync/opspilot/commit/ba3fe2c5e53d421fe4001720018b8e611098feb2))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.1.2] - 2026-11-29
 
 ### 🛠️ Maintenance & Refactoring
