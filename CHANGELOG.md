@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.3.1] - 2026-11-29
+
+### 🛠️ Maintenance & Refactoring
+
+- docs: reword README with personal narrative about why built, problem solved, and benefits gained ([`7b0e6c6`](https://github.com/oceansync/opspilot/commit/7b0e6c6721fd016c9546b8ea36257fc4578e44cb))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.3.0] - 2026-11-29
 
 ### 🚀 Features
