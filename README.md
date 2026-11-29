@@ -5,7 +5,7 @@
 
 ## Why I Built It
 
-I spent countless hours manually correlating pod logs, Kubernetes events, and runbooks during outages. The annoying problem was that standard metrics alerts (like CPU or memory utilization spikes) often failed to capture the root-cause context, and I never had actionable remediation quickly. During cascading failures, Mean Time To Recovery (MTTR) was lengthy because I had to manually collect evidence, query AI for diagnosis, and worry about whether any automated command might risk arbitrary destructive actions in production. I built OpsPilot to bridge that gap—providing a transparent, guardrailed system that collects live cluster evidence, queries structured AI diagnosis safely, and enforces strict allowlists before executing any recovery steps. Now, I no longer have that problem, and it solved this problem for me.
+I built OpsPilot because I spent countless hours manually correlating pod logs, Kubernetes events, and runbooks during outages. The frustrating problem was that standard metrics alerts often failed to capture root-cause context, and I never had actionable remediation quickly. During cascading failures, MTTR was lengthy because I had to manually collect evidence and worry about whether automated commands might risk destructive actions in production. I needed a transparent, guardrailed system that collects live cluster evidence, queries AI diagnosis safely, and enforces strict allowlists before executing any recovery steps. Now, I no longer have that problem, and it solved this problem for me.
 
 ## Benefits I Got
 
@@ -34,19 +34,6 @@ I spent countless hours manually correlating pod logs, Kubernetes events, and ru
 - **Learnings:** Deepened expertise in cloud-native Go development, robust Kubernetes client-go informers, SSE real-time streaming, and building deterministic AI guardrails that combine LLM analytical capabilities with strict programmatic execution safety.
 
 
-## Why I Built It & Impact
-
-### Why I Built It
-I built OpsPilot to solve my own frustration with manually correlating pod logs, Kubernetes events, and runbooks during outages. Standard metrics alerts often failed to capture root-cause context, and I never had actionable remediation quickly. During cascading failures, MTTR was lengthy because I had to manually collect evidence and worry about whether automated commands might risk arbitrary destructive actions in production. I needed a transparent, guardrailed system that collects live cluster evidence, queries structured AI diagnosis safely, and enforces strict allowlists before executing any recovery steps. Now, I no longer have that problem, and it solved this problem for me.
-
-### Project Impact
-- **Reduced Mean Time To Recovery (MTTR):** Automates the tedious initial triage phase by instantly gathering pod logs, events, and relevant runbooks into a structured incident report.
-- **Controlled & Safe Automation:** Eliminates the risk of arbitrary or hallucinated AI commands by restricting remediation actions strictly to allowlisted operations (`restart_pod`, `scale_up`, `none`) with hard resource bounds.
-- **Real-Time Observability:** Server-Sent Events (SSE) and live health dashboards give SRE teams instant, transparent visibility into pod lifecycles, outage drills, and remediation outcomes.
-- **Production-Ready Architecture:** Designed around zero-trust security principles—running as a non-root user on a distroless container image with minimal RBAC privileges and robust security headers.
-
-## Architecture
-```mermaid
 flowchart TB
     %% ----- External users -----
     User((User / Browser))
