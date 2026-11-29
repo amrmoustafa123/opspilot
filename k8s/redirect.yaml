@@ -20,9 +20,36 @@ spec:
   tls:
     - hosts:
         - novovps.deni.ftp.sh
+        - opspilot.amr.csproject.org
       secretName: opspilot-tls
   rules:
     - host: novovps.deni.ftp.sh
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: opspilot-svc
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: opspilot-amr-ingress
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.middlewares: default-redirect-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - opspilot.amr.csproject.org
+      secretName: opspilot-amr-tls
+  rules:
+    - host: opspilot.amr.csproject.org
       http:
         paths:
           - path: /
