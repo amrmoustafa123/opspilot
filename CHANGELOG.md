@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.3.3] - 2026-11-29
+
+### 🛠️ Maintenance & Refactoring
+
+- docs: combine Why I Built It paragraphs into single concise section and remove duplicate ([`5dcfd70`](https://github.com/oceansync/opspilot/commit/5dcfd70b6c37ba0b0c2d7613ef3cea88171e0c2e))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.3.2] - 2026-11-29
 
 ### 🛠️ Maintenance & Refactoring
