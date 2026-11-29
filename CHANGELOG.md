@@ -3,6 +3,28 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.1.0] - 2026-11-29
+
+### 🚀 Features
+
+- feat(ci): add dependabot configuration for gomod and github-actions ([`7081a48`](https://github.com/oceansync/opspilot/commit/7081a48deed7da1506f130b7b54234497bfa7ad6))
+
+### 🐛 Bug Fixes
+
+- fix(readme): fix mermaid diagram syntax for node labels with parentheses and slashes ([`ba3fe2c`](https://github.com/oceansync/opspilot/commit/ba3fe2c5e53d421fe4001720018b8e611098feb2))
+- fix: spelling on ai dropdown ([`42d19e3`](https://github.com/oceansync/opspilot/commit/42d19e3bdd2c378765c6ab1b742e62092618e549))
+
+### 🛠️ Maintenance & Refactoring
+
+- docs(readme): format recruiter summary as bullet points for clean rendering ([`8261294`](https://github.com/oceansync/opspilot/commit/8261294b3c37646177b75791ebc912fc673e1d72))
+- docs(readme): add CARL framework recruiter summary ([`9610abf`](https://github.com/oceansync/opspilot/commit/9610abfe50b951cd569d269585f3672c835886ec))
+- refactor(cluster): transition database architecture from postgres/redis to sqlite and update deployment automation ([`a7ef8dc`](https://github.com/oceansync/opspilot/commit/a7ef8dc8c28ae7c6bb685b60d17f93993eee1284))
+- docs(readme): update project description to production-grade website and document purpose and impact ([`34836ea`](https://github.com/oceansync/opspilot/commit/34836ea96018ae986ddb837730589aed9ac93b51))
+- chore: add conventional commits precommit hook ([`14628d3`](https://github.com/oceansync/opspilot/commit/14628d3db2691dabd390c1f364c86b9a03ec5536))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.1.4] - 2026-11-29
 
 ### 🛠️ Maintenance & Refactoring
