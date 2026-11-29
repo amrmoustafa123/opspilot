@@ -9,15 +9,15 @@ The live demo demonstrates Kubernetes recovery behavior and an SRE workflow on t
 
 **Current version:** `v1.0.3` — see [CHANGELOG.md](./CHANGELOG.md) for the release history. All commits follow [Conventional Commits](https://conventionalcommits.org/) and are validated by CI.
 
-## Recruiter Summary (CARL Framework)
+## Recruiter Summary
 
-> **Context:** Modern Kubernetes environments suffer from lengthy Mean Time To Recovery (MTTR) during cascading failures due to manual log collection, event correlation, and runbook lookup. Existing automated remediation tools often lack safety guardrails, risking arbitrary or unvalidated destructive commands in production.
-> 
-> **Action:** Designed and engineered **OpsPilot**, a production-grade Go SRE control plane and observability platform. OpsPilot integrates directly with Kubernetes (`client-go`) to stream real-time cluster telemetry via Server-Sent Events (SSE), safely injects controlled sample outages into a mock storefront (`NovaStore`), queries Gemini 2.5 for structured incident analysis, and enforces strict policy guardrails (`restart_pod`, `scale_up`, `none`) before executing automated recovery.
-> 
-> **Result:** Successfully automated incident triage and self-healing verification, reducing initial outage diagnosis time from minutes to sub-seconds while guaranteeing zero unauthorized cluster modifications through strict allowlisting, zero-trust distroless container execution, and atomic JSON persistence.
-> 
-> **Learnings:** Deepened expertise in cloud-native Go development, robust Kubernetes client-go informers, SSE real-time streaming, and building deterministic AI guardrails that combine LLM analytical capabilities with strict programmatic execution safety.
+- **Context:** Modern Kubernetes environments suffer from lengthy Mean Time To Recovery (MTTR) during cascading failures due to manual log collection, event correlation, and runbook lookup. Existing automated remediation tools often lack safety guardrails, risking arbitrary or unvalidated destructive commands in production.
+
+- **Action:** Designed and engineered **OpsPilot**, a production-grade Go SRE control plane and observability platform. OpsPilot integrates directly with Kubernetes (`client-go`) to stream real-time cluster telemetry via Server-Sent Events (SSE), safely injects controlled sample outages into a mock storefront (`NovaStore`), queries Gemini 2.5 for structured incident analysis, and enforces strict policy guardrails (`restart_pod`, `scale_up`, `none`) before executing automated recovery.
+
+- **Result:** Successfully automated incident triage and self-healing verification, reducing initial outage diagnosis time from minutes to sub-seconds while guaranteeing zero unauthorized cluster modifications through strict allowlisting, zero-trust distroless container execution, and atomic JSON persistence.
+
+- **Learnings:** Deepened expertise in cloud-native Go development, robust Kubernetes client-go informers, SSE real-time streaming, and building deterministic AI guardrails that combine LLM analytical capabilities with strict programmatic execution safety.
 
 
 ## Why We Built It & Project Impact
