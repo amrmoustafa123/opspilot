@@ -1818,8 +1818,19 @@
 
     .service-tree {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px
+      gap: 8px;
+    }
+    
+    @media (min-width: 769px) {
+      .service-tree {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    
+    @media (min-width: 1025px) {
+      .service-tree {
+        grid-template-columns: repeat(3, 1fr);
+      }
     }
 
     .service-group {
