@@ -57,10 +57,10 @@ flowchart TB
         subgraph Storefront["NovaStore Sample Storefront"]
             direction TB
             DSSvc[(demo-store-svc)]
-            RP[reverse-proxy (nginx)]
+            RP["reverse-proxy (nginx)"]
             APISvc[(demo-store-api-svc)]
-            DS[demo-store Deployment<br/>2 replicas • :8081 • SQLite<br/>/crash fault-injection endpoint]
-            FE[frontend • cart • payment]
+            DS["demo-store Deployment<br/>2 replicas • :8081 • SQLite<br/>/crash fault-injection endpoint"]
+            FE["frontend • cart • payment"]
             SQLite[(SQLite)]
         end
         %% Ingress routing
