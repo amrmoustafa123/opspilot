@@ -349,7 +349,7 @@ func GenerateOutage(ctx context.Context) (OutagePlan, error) {
 	if apiKey == "" {
 		return OutagePlan{}, fmt.Errorf("Gemini API key is not configured")
 	}
-	stack := "The demo system is NovaStore: a Kubernetes deployment with 1-2 demo-store pods, a reverse proxy, frontend API, cart, payment, Redis, and PostgreSQL. Only NovaStore demo-store pod restarts are currently executable."
+	stack := "The demo system is NovaStore: a Kubernetes deployment with 1-2 demo-store pods, a reverse proxy, frontend API, cart, payment, and SQLite database. Only NovaStore demo-store pod restarts are currently executable."
 	prompt := fmt.Sprintf(`You are generating a safe outage scenario for a live Kubernetes demo. Use only this stack: %s
 Choose exactly one permitted scenario: Minor/Slow checkout response, Moderate/Checkout process panic, Major/NovaStore replica failure, Critical/Region-level service degradation, or Catastrophic/Complete NovaStore outage.
 Respond ONLY with valid JSON matching {"severity":"Minor|Moderate|Major|Critical|Catastrophic","scenario":"exact permitted scenario name","target":"demo-store","reason":"one concrete sentence based only on the permitted scenario"}.

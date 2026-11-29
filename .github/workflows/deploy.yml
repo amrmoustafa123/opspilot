@@ -17,6 +17,9 @@ jobs:
             --build-arg BUILD_TIME="$BUILD_TIME" \
             -t opspilot:local .
           sudo docker save opspilot:local | sudo k3s ctr images import -
+          # Apply RBAC from rbac.yaml (ClusterRole + ClusterRoleBinding)
+          sudo k3s kubectl apply -f rbac.yaml
+          # Apply k3s manifests
           sudo k3s kubectl apply -f k8s/deploy.yaml
           sudo k3s kubectl apply -f k8s/redirect.yaml
           sudo k3s kubectl rollout restart deployment/opspilot

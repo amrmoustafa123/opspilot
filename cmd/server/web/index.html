@@ -2562,20 +2562,8 @@
     }
 
     #topology {
-      cursor: grab;
+      cursor: default;
       touch-action: none
-    }
-
-    #topology.panning {
-      cursor: grabbing
-    }
-
-    #topology .topology-column {
-      transition: translate .12s ease
-    }
-
-    #topology.panning .topology-column {
-      transition: none
     }
 
     .topology-column.control-column:before,
@@ -3413,8 +3401,7 @@
                     <div class="service-node" data-component="payment"><span>Payment</span><span></span></div>
                   </div>
                   <div class="service-group">
-                    <div class="service-node" data-component="redis"><span>Redis cache</span><span></span></div>
-                    <div class="service-node" data-component="postgres"><span>PostgreSQL</span><span></span></div>
+                    <div class="service-node" data-component="sqlite"><span>SQLite database</span><span></span></div>
                   </div>
                 </div>
               </div>
@@ -3496,7 +3483,7 @@
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="4" width="17" height="5" rx="2"/><rect x="3.5" y="15" width="17" height="5" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h7M11 17.5h7"/></svg>';
     }
     function friendlyTarget(value) { return value ? 'NovaStore shop copy' : 'NovaStore shop' }
-    function podType(name) { if (name.startsWith('demo-store')) return 'nova-store'; if (name.startsWith('opspilot')) return 'control-plane'; if (name.startsWith('frontend')) return 'frontend'; if (name.startsWith('cart')) return 'cart'; if (name.startsWith('payment')) return 'payment'; if (name.startsWith('redis')) return 'redis'; if (name.startsWith('postgres')) return 'postgres'; if (name.startsWith('reverse-proxy')) return 'reverse-proxy'; return 'system' }
+    function podType(name) { if (name.startsWith('demo-store')) return 'nova-store'; if (name.startsWith('opspilot')) return 'control-plane'; if (name.startsWith('frontend')) return 'frontend'; if (name.startsWith('cart')) return 'cart'; if (name.startsWith('payment')) return 'payment'; if (name.startsWith('reverse-proxy')) return 'reverse-proxy'; if (name.startsWith('sqlite')) return 'sqlite'; return 'system' }
     function setNodeHealth(id, healthy, copy, subtitle, serviceType) {
       const node = document.getElementById(id);
       if (!node) return;
@@ -3519,102 +3506,10 @@
     }
     const topologyNodePositions = new Map();
     const topologyPositionKey = 'opspilot-topology-node-positions-v2';
-    const topologyPanKey = 'opspilot-topology-pan-v2';
-    let topologyPan = { x: 0, y: 0 };
-    try {
-      sessionStorage.removeItem('opspilot-topology-node-positions');
-      sessionStorage.removeItem('opspilot-topology-pan');
-    } catch (_) { }
-    try {
-      for (const [key, value] of Object.entries(JSON.parse(sessionStorage.getItem(topologyPositionKey) || '{}'))) {
-        if (Number.isFinite(value.x) && Number.isFinite(value.y)) topologyNodePositions.set(key, value);
-      }
-    } catch (_) { }
-    try {
-      const savedPan = JSON.parse(sessionStorage.getItem(topologyPanKey) || '{}');
-      if (Number.isFinite(savedPan.x) && Number.isFinite(savedPan.y)) topologyPan = savedPan;
-    } catch (_) { }
-
     function saveTopologyNodePositions() {
       try {
         sessionStorage.setItem(topologyPositionKey, JSON.stringify(Object.fromEntries(topologyNodePositions)));
       } catch (_) { }
-    }
-
-    function applyTopologyPan() {
-      document.querySelectorAll('#topology .topology-column').forEach(column => {
-        column.style.translate = `${topologyPan.x}px ${topologyPan.y}px`;
-      });
-    }
-
-    function saveTopologyPan() {
-      try {
-        sessionStorage.setItem(topologyPanKey, JSON.stringify(topologyPan));
-      } catch (_) { }
-    }
-
-    function setupTopologyPanning() {
-      const topology = document.getElementById('topology');
-      if (!topology || topology.dataset.panReady === 'true') return;
-      topology.dataset.panReady = 'true';
-      applyTopologyPan();
-
-      topology.addEventListener('pointerdown', event => {
-        if (event.pointerType === 'mouse' && event.button !== 0) return;
-        if (event.target.closest('.topology-node, button, a, input, select')) return;
-
-        const rect = topology.getBoundingClientRect();
-        const start = { ...topologyPan };
-        topology.setPointerCapture(event.pointerId);
-        topology.classList.add('panning');
-        const initialX = event.clientX;
-        const initialY = event.clientY;
-
-        const move = moveEvent => {
-          let x = start.x + moveEvent.clientX - initialX;
-          let y = start.y + moveEvent.clientY - initialY;
-          x = Math.max(-rect.width * .45, Math.min(rect.width * .45, x));
-          y = Math.max(-rect.height * .45, Math.min(rect.height * .45, y));
-          topologyPan = { x, y };
-          applyTopologyPan();
-          requestAnimationFrame(updateArchitectureLinks);
-        };
-
-        const stop = stopEvent => {
-          topology.classList.remove('panning');
-          if (topology.hasPointerCapture(stopEvent.pointerId)) topology.releasePointerCapture(stopEvent.pointerId);
-          topology.removeEventListener('pointermove', move);
-          topology.removeEventListener('pointerup', stop);
-          topology.removeEventListener('pointercancel', stop);
-          saveTopologyPan();
-        };
-
-        topology.addEventListener('pointermove', move);
-        topology.addEventListener('pointerup', stop);
-        topology.addEventListener('pointercancel', stop);
-      });
-
-      topology.addEventListener('dblclick', event => {
-        if (event.target.closest('.topology-node, button, a, input, select')) return;
-        topologyPan = { x: 0, y: 0 };
-        applyTopologyPan();
-        saveTopologyPan();
-        requestAnimationFrame(updateArchitectureLinks);
-      });
-    }
-
-    function applyTopologyNodePosition(node) {
-      const key = node.dataset.podName || node.id;
-      if (!key) return;
-      const position = topologyNodePositions.get(key);
-      if (position) node.style.translate = `${position.x}px ${position.y}px`;
-      else node.style.translate = '';
-    }
-
-    function setupTopologyDragging(node) {
-      // Node dragging disabled — pan is handled by the topology container.
-      // Still apply any saved position so existing stored offsets aren't lost on reload.
-      if (node) applyTopologyNodePosition(node);
     }
 
     async function toggleTopologyFullscreen() {
@@ -3793,8 +3688,7 @@
         backend: 'demo-store',
         cart: 'cart',
         payment: 'payment',
-        redis: 'redis',
-        postgres: 'postgres'
+        sqlite: 'sqlite'
       };
       Object.entries(componentPrefixes).forEach(([component, prefix]) => {
         const componentPods = list.filter(p => p.name && p.name.startsWith(prefix));
@@ -3843,7 +3737,6 @@
           storeTopology.appendChild(node);
           setTimeout(() => node.classList.remove('entering'), 550);
         }
-        setupTopologyDragging(node);
         const oldState = node.classList.contains('bad') ? 'bad' : node.classList.contains('good') ? 'good' : '';
         const nextState = healthy ? 'good' : 'bad';
         node.classList.remove('good', 'bad', 'status-changed');
@@ -4441,10 +4334,6 @@
       const topology = document.getElementById('topology');
       if (topology) topologyObserver.observe(topology);
     }
-    setupTopologyDragging(document.getElementById('node-control'));
-    setupTopologyDragging(document.getElementById('node-user'));
-    document.querySelectorAll('#store-topology .store-copy').forEach(setupTopologyDragging);
-    setupTopologyPanning();
     requestAnimationFrame(updateArchitectureLinks);
   </script>
 </body>

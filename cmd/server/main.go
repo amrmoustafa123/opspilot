@@ -218,10 +218,8 @@ func podComponentName(name string) string {
 		return "Cart"
 	case strings.HasPrefix(name, "payment"):
 		return "Payment"
-	case strings.HasPrefix(name, "redis"):
-		return "Redis"
-	case strings.HasPrefix(name, "postgres"):
-		return "Postgres"
+	case strings.HasPrefix(name, "sqlite"):
+		return "SQLite"
 	default:
 		return "Workload"
 	}
@@ -241,10 +239,8 @@ func podComponentPrefix(name string) string {
 		return "cart"
 	case "Payment":
 		return "payment"
-	case "Redis":
-		return "redis"
-	case "Postgres":
-		return "postgres"
+	case "SQLite":
+		return "sqlite"
 	default:
 		return ""
 	}
