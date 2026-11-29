@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.2.1] - 2026-11-29
+
+### 🐛 Bug Fixes
+
+- fix(web): add pod health status color coding (green/amber) ([`722ddaa`](https://github.com/oceansync/opspilot/commit/722ddaa3d95fbffc282ce38283aded40448e3ea6))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.2.0] - 2026-11-29
 
 ### 🚀 Features
