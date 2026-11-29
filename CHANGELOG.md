@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.1.1] - 2026-11-29
+
+### 🛠️ Maintenance & Refactoring
+
+- refactor(cluster): transition database architecture from postgres/redis to sqlite and update deployment automation ([`a7ef8dc`](https://github.com/oceansync/opspilot/commit/a7ef8dc8c28ae7c6bb685b60d17f93993eee1284))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.1.0] - 2026-11-29
 
 ### 🚀 Features
