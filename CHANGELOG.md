@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.1.4] - 2026-11-29
+
+### 🛠️ Maintenance & Refactoring
+
+- docs(readme): format recruiter summary as bullet points for clean rendering ([`8261294`](https://github.com/oceansync/opspilot/commit/8261294b3c37646177b75791ebc912fc673e1d72))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.1.3] - 2026-11-29
 
 ### 🐛 Bug Fixes
