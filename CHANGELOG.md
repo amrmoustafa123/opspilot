@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.1.2] - 2026-11-29
+
+### 🛠️ Maintenance & Refactoring
+
+- docs(readme): add CARL framework recruiter summary ([`9610abf`](https://github.com/oceansync/opspilot/commit/9610abfe50b951cd569d269585f3672c835886ec))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.1.1] - 2026-11-29
 
 ### 🛠️ Maintenance & Refactoring
