@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.2.2] - 2026-11-29
+
+### 🐛 Bug Fixes
+
+- fix(web): correct CSS property style.color instead of style.textColor ([`b80b0cf`](https://github.com/oceansync/opspilot/commit/b80b0cfa6e163d6124c64536af1b1424bc7590b4))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.2.1] - 2026-11-29
 
 ### 🐛 Bug Fixes
