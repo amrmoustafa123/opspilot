@@ -3,6 +3,19 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.1.0] - 2026-11-29
+
+### 🚀 Features
+
+- feat(ci): add dependabot configuration for gomod and github-actions ([`7081a48`](https://github.com/oceansync/opspilot/commit/7081a48deed7da1506f130b7b54234497bfa7ad6))
+
+### 🛠️ Maintenance & Refactoring
+
+- docs(readme): update project description to production-grade website and document purpose and impact ([`34836ea`](https://github.com/oceansync/opspilot/commit/34836ea96018ae986ddb837730589aed9ac93b51))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.0.4] - 2026-11-24
 
 ### 🐛 Bug Fixes
