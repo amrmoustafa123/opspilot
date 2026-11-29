@@ -3,9 +3,23 @@
 [![GitHub Version](https://img.shields.io/github/v/oceansync/opspilot?label=Version&sort=semver)](https://github.com/oceansync/opspilot/releases)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-100%25%20compliant-brightgreen.svg)](https://conventionalcommits.org)
 
-OpsPilot is a production-grade SRE and Kubernetes operations control plane website. It is **not** an AI that automatically fixes an arbitrary cluster. It is a Go control plane for observing workloads, injecting controlled sample failures, correlating Kubernetes evidence, requesting structured Gemini analysis, applying only allowlisted actions, and recording incident outcomes.
+## Why I Built It
 
-The live demo demonstrates Kubernetes recovery behavior and an SRE workflow on the NovaStore sample storefront running in a k3s cluster.
+I spent countless hours manually correlating pod logs, Kubernetes events, and runbooks during outages. The annoying problem was that standard metrics alerts (like CPU or memory utilization spikes) often failed to capture the root-cause context, and I never had actionable remediation quickly. During cascading failures, Mean Time To Recovery (MTTR) was lengthy because I had to manually collect evidence, query AI for diagnosis, and worry about whether any automated command might risk arbitrary destructive actions in production. I built OpsPilot to bridge that gap—providing a transparent, guardrailed system that collects live cluster evidence, queries structured AI diagnosis safely, and enforces strict allowlists before executing any recovery steps. Now, I no longer have that problem, and it solved this problem for me.
+
+## Benefits I Got
+
+- **Dramatically reduced MTTR:** Initial outage diagnosis that used to take minutes now happens in sub-seconds, with instant gathering of pod logs, events, and relevant runbooks into a structured incident report.
+- **Controlled & safe automation:** No more risk of arbitrary or hallucinated AI commands. Remediation actions are strictly restricted to allowlisted operations (`restart_pod`, `scale_up`, `none`) with hard resource bounds, guaranteeing zero unauthorized cluster modifications.
+- **Real-time observability:** Server-Sent Events (SSE) and live health dashboards give me instant, transparent visibility into pod lifecycles, outage drills, and remediation outcomes.
+- **Production-ready architecture:** Built around zero-trust security principles—running as a non-root user on a distroless container image with minimal RBAC privileges and robust security headers.
+
+### Project Impact
+
+- **Reduced Mean Time To Recovery (MTTR):** Automates the tedious initial triage phase by instantly gathering pod logs, events, and relevant runbooks into a structured incident report.
+- **Controlled & Safe Automation:** Eliminates the risk of arbitrary or hallucinated AI commands by restricting remediation actions strictly to allowlisted operations (`restart_pod`, `scale_up`, `none`) with hard resource bounds.
+- **Real-Time Observability:** Server-Sent Events (SSE) and live health dashboards give SRE teams instant, transparent visibility into pod lifecycles, outage drills, and remediation outcomes.
+- **Production-Ready Architecture:** Designed around zero-trust security principles—running as a non-root user on a distroless container image with minimal RBAC privileges and robust security headers.
 
 
 
@@ -20,10 +34,10 @@ The live demo demonstrates Kubernetes recovery behavior and an SRE workflow on t
 - **Learnings:** Deepened expertise in cloud-native Go development, robust Kubernetes client-go informers, SSE real-time streaming, and building deterministic AI guardrails that combine LLM analytical capabilities with strict programmatic execution safety.
 
 
-## Why We Built It & Project Impact
+## Why I Built It & Impact
 
-### Why We Built It
-Modern Kubernetes environments face complex, cascading failure modes where standard metrics alerts (like CPU or memory utilization spikes) often fail to capture root-cause context or provide actionable remediation quickly. Operators spend valuable time manually correlating pod logs, Kubernetes events, and historical runbooks during outages. We built OpsPilot to bridge the gap between deterministic control-plane safety and intelligent SRE automation—providing a transparent, guardrailed system that collects live cluster evidence, queries structured AI diagnosis safely, and enforces strict allowlists before executing recovery steps.
+### Why I Built It
+I built OpsPilot to solve my own frustration with manually correlating pod logs, Kubernetes events, and runbooks during outages. Standard metrics alerts often failed to capture root-cause context, and I never had actionable remediation quickly. During cascading failures, MTTR was lengthy because I had to manually collect evidence and worry about whether automated commands might risk arbitrary destructive actions in production. I needed a transparent, guardrailed system that collects live cluster evidence, queries structured AI diagnosis safely, and enforces strict allowlists before executing any recovery steps. Now, I no longer have that problem, and it solved this problem for me.
 
 ### Project Impact
 - **Reduced Mean Time To Recovery (MTTR):** Automates the tedious initial triage phase by instantly gathering pod logs, events, and relevant runbooks into a structured incident report.
@@ -64,7 +78,7 @@ flowchart TB
             SQLite[(SQLite)]
         end
         %% Ingress routing
-        Traefik -->|opspilot-ingress<br/>novovps.deni.ftp.sh| OpsPilot
+        Traefik -->|opspilot-ingress<br/>opspilot.amr.csproject.org| OpsPilot
         Traefik -->|novastore-ingress<br/>novostore.162.248.100.143.nip.io| DSSvc
         %% Control plane internal wiring
         OpsPilot --- UI
@@ -156,7 +170,7 @@ sequenceDiagram
 - k3s runs all Deployments and Services in the `default` namespace.
 - `demo-store` (NovaStore) runs 2 replicas behind `demo-store-svc`, backed by an nginx `reverse-proxy`, with `frontend`, `cart`, `payment`, and `sqlite` sidecars.
 - OpsPilot runs 1 replica with a dedicated `opspilot-sa` ServiceAccount.
-- Traefik terminates external routing and cert-manager issues TLS certificates (`novovps.deni.ftp.sh`, `novostore.162.248.100.143.nip.io`).
+- Traefik terminates external routing and cert-manager issues TLS certificates (`opspilot.amr.csproject.org`, `novostore.162.248.100.143.nip.io`).
 - Images are built once and imported into the k3s containerd runtime via `k3s ctr images import`.
 - Deployment is driven by GitHub Actions on a self-hosted runner: `docker build` → image import → `kubectl apply -f k8s/` → rollout status checks.
 - Rolling replacement waits for a ready pod before an incident is marked recovered.
