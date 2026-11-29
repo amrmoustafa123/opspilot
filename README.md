@@ -1,13 +1,13 @@
 # OpsPilot
 [![Go](https://img.shields.io/badge/go-1.27.1-00ADD8?logo=go&logoColor=white)](https://go.dev/)
-[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-v1.0.0-yellow.svg)](https://conventionalcommits.org)
-[![CHANGELOG v1.0.3](https://img.shields.io/badge/changelog-v1.0.3-blue)](./CHANGELOG.md)
+[![GitHub Version](https://img.shields.io/github/v/oceansync/opspilot?label=Version&sort=semver)](https://github.com/oceansync/opspilot/releases)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-100%25%20compliant-brightgreen.svg)](https://conventionalcommits.org)
 
 OpsPilot is a production-grade SRE and Kubernetes operations control plane website. It is **not** an AI that automatically fixes an arbitrary cluster. It is a Go control plane for observing workloads, injecting controlled sample failures, correlating Kubernetes evidence, requesting structured Gemini analysis, applying only allowlisted actions, and recording incident outcomes.
 
 The live demo demonstrates Kubernetes recovery behavior and an SRE workflow on the NovaStore sample storefront running in a k3s cluster.
 
-**Current version:** `v1.0.3` — see [CHANGELOG.md](./CHANGELOG.md) for the release history. All commits follow [Conventional Commits](https://conventionalcommits.org/) and are validated by CI.
+
 
 ## Recruiter Summary
 
