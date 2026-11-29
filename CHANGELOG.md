@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.3.2] - 2026-11-29
+
+### 🛠️ Maintenance & Refactoring
+
+- chore: update dependabot config for conventional commits format ([`c83f7fc`](https://github.com/oceansync/opspilot/commit/c83f7fcdc355c66eb75007b87ba846fedf6b06ed))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.3.1] - 2026-11-29
 
 ### 🛠️ Maintenance & Refactoring
