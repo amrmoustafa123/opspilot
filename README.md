@@ -110,7 +110,7 @@ sequenceDiagram
     autonumber
     participant U as User
     participant O as OpsPilot API
-    participant K as Kubernetes (k3s)
+    participant K as Kubernetes [k3s]
     participant G as Gemini API
     participant N as NovaStore pod
     U->>O: POST /api/chaos?severity=<...>
