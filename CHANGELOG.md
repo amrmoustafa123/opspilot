@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.3.0] - 2026-11-29
+
+### 🚀 Features
+
+- feat: make system design block grid responsive for desktop and mobile ([`a7f798e`](https://github.com/oceansync/opspilot/commit/a7f798ec38a05fbcc774a0d044c407c34afc4f58))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.2.2] - 2026-11-29
 
 ### 🐛 Bug Fixes
