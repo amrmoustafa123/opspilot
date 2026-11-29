@@ -4000,6 +4000,8 @@
       document.getElementById('metric-pods').textContent = (isHealthy ? storeReadyCount : 0) + ' / ' + storePodCount;
       document.getElementById('metric-pods-detail').textContent =
         storePodCount > 0 && isHealthy && storeReadyCount === storePodCount ? 'healthy' : 'degraded';
+      document.getElementById('metric-pods-detail').style.textColor =
+        storePodCount > 0 && isHealthy && storeReadyCount === storePodCount ? 'var(--green)' : 'var(--amber)';
       document.querySelectorAll('#store-topology .store-copy').forEach(node => {
         node.classList.toggle('good', isHealthy);
         node.classList.toggle('bad', !isHealthy);
