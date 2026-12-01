@@ -23,7 +23,7 @@ I built OpsPilot because I spent countless hours manually correlating pod logs, 
 
 
 
-## Recruiter Summary
+## Summary
 
 - **Context:** Modern Kubernetes environments suffer from lengthy Mean Time To Recovery (MTTR) during cascading failures due to manual log collection, event correlation, and runbook lookup. Existing automated remediation tools often lack safety guardrails, risking arbitrary or unvalidated destructive commands in production.
 
@@ -34,6 +34,7 @@ I built OpsPilot because I spent countless hours manually correlating pod logs, 
 - **Learnings:** Deepened expertise in cloud-native Go development, robust Kubernetes client-go informers, SSE real-time streaming, and building deterministic AI guardrails that combine LLM analytical capabilities with strict programmatic execution safety.
 
 
+```mermaid
 flowchart TB
     %% ----- External users -----
     User((User / Browser))

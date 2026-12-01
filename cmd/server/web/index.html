@@ -3577,8 +3577,8 @@
           right: Math.max(...visibleStoreBoxes.map(rect => rect.right)),
           top: Math.min(...visibleStoreBoxes.map(rect => rect.top)),
           bottom: Math.max(...visibleStoreBoxes.map(rect => rect.bottom)),
-          width: 0,
-          height: 0
+          width: Math.max(1, right - left),
+          height: Math.max(1, bottom - top)
         }
         : store.getBoundingClientRect();
       const customerBox = customer.getBoundingClientRect();
