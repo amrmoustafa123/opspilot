@@ -1822,17 +1822,12 @@
     .service-tree {
       display: grid;
       gap: 8px;
+      grid-template-columns: repeat(2, 1fr);
     }
     
     @media (min-width: 769px) {
       .service-tree {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-    
-    @media (min-width: 1025px) {
-      .service-tree {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(4, 1fr);
       }
     }
 
@@ -1854,6 +1849,12 @@
       background: #151e29;
       color: #cbd5e1;
       font-size: 11px
+    }
+
+    .service-node.empty {
+      background: transparent;
+      border: 1px dashed #263240;
+      opacity: 0.5;
     }
 
     .service-node:last-child {
@@ -3402,21 +3403,22 @@
               <div class="service-map" aria-label="NovaStore system components">
                 <div class="service-map-title"><span>System design</span><span>Live pods</span></div>
                 <div class="service-tree" id="service-tree">
-                  <div class="service-group">
-                    <div class="service-node" data-component="reverse-proxy"><span>Reverse proxy</span><span></span>
-                    </div>
-                  </div>
-                  <div class="service-group">
-                    <div class="service-node" data-component="frontend"><span>Frontend</span><span></span></div>
-                    <div class="service-node" data-component="backend"><span>Backend API</span><span></span></div>
-                  </div>
-                  <div class="service-group">
-                    <div class="service-node" data-component="cart"><span>Cart</span><span></span></div>
-                    <div class="service-node" data-component="payment"><span>Payment</span><span></span></div>
-                  </div>
-                  <div class="service-group">
-                    <div class="service-node" data-component="sqlite"><span>SQLite database</span><span></span></div>
-                  </div>
+                  <div class="service-node" data-component="reverse-proxy"><span>Reverse proxy</span><span></span></div>
+                  <div class="service-node" data-component="frontend"><span>Frontend</span><span></span></div>
+                  <div class="service-node" data-component="backend"><span>Backend API</span><span></span></div>
+                  <div class="service-node" data-component="cart"><span>Cart</span><span></span></div>
+                  <div class="service-node" data-component="payment"><span>Payment</span><span></span></div>
+                  <div class="service-node" data-component="sqlite"><span>SQLite DB</span><span></span></div>
+                  <div class="service-node" data-component="opspilot-control"><span>OpsPilot Control</span><span></span></div>
+                  <div class="service-node" data-component="opspilot-agent"><span>OpsPilot Agent</span><span></span></div>
+                  <div class="service-node empty"><span></span><span></span></div>
+                  <div class="service-node empty"><span></span><span></span></div>
+                  <div class="service-node empty"><span></span><span></span></div>
+                  <div class="service-node empty"><span></span><span></span></div>
+                  <div class="service-node empty"><span></span><span></span></div>
+                  <div class="service-node empty"><span></span><span></span></div>
+                  <div class="service-node empty"><span></span><span></span></div>
+                  <div class="service-node empty"><span></span><span></span></div>
                 </div>
               </div>
               <table class="table">
@@ -3702,7 +3704,9 @@
         backend: 'demo-store',
         cart: 'cart',
         payment: 'payment',
-        sqlite: 'sqlite'
+        sqlite: 'sqlite',
+        'opspilot-control': 'opspilot',
+        'opspilot-agent': 'agent'
       };
       Object.entries(componentPrefixes).forEach(([component, prefix]) => {
         const componentPods = list.filter(p => p.name && p.name.startsWith(prefix));
