@@ -1,6 +1,5 @@
 # OpsPilot
 [![Go](https://img.shields.io/badge/go-1.27.1-00ADD8?logo=go&logoColor=white)](https://go.dev/)
-[![GitHub Version](https://img.shields.io/github/v/oceansync/opspilot?label=Version&sort=semver)](https://github.com/oceansync/opspilot/releases)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-100%25%20compliant-brightgreen.svg)](https://conventionalcommits.org)
 
 ## Why I Built It
