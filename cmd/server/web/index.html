@@ -3708,8 +3708,10 @@
         const componentPods = list.filter(p => p.name && p.name.startsWith(prefix));
         const node = document.querySelector(`[data-component="${component}"]`);
         if (!node) return;
-        const healthy = componentPods.length > 0 && componentPods.every(p => p.ready);
-        node.classList.toggle('bad', !healthy);
+        if (componentPods.length > 0) {
+          const healthy = componentPods.every(p => p.ready);
+          node.classList.toggle('bad', !healthy);
+        }
       });
       const storeTopology = document.getElementById('store-topology');
       const topology = document.getElementById('topology');
