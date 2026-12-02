@@ -2,9 +2,11 @@ name: Auto-Deploy OpsPilot to k3s
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: arc-repo-opspilot
     steps:
       - uses: actions/checkout@v4
