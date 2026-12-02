@@ -101,11 +101,11 @@ flowchart TB
     end
     %% ----- CI/CD -----
     subgraph CI["GitHub Actions"]
-        Deploy[deploy.yml<br/>self-hosted runner<br/>docker build, k3s ctr import, kubectl apply]
+        Deploy[deploy.yml<br/>GHCR build + approval-gated deploy]
         Release[release.yml<br/>conventional-commit validation, semver,<br/>changelog + GitHub release]
     end
-    Deploy -->|kubectl apply -f k8s/| k3s
-    Deploy -->|image import| k3s
+    Deploy -->|approved kubectl apply| k3s
+    Deploy -->|commit-tagged image| GHCR
     Release -.->|tags / build info| OpsPilot
     %% ----- Styling -----
     classDef controlPlane fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px
@@ -170,9 +170,10 @@ sequenceDiagram
 - k3s runs all Deployments and Services in the `default` namespace.
 - `demo-store` (NovaStore) runs 2 replicas behind `demo-store-svc`, backed by an nginx `reverse-proxy`, with `frontend`, `cart`, `payment`, and `sqlite` sidecars.
 - OpsPilot runs 1 replica with a dedicated `opspilot-sa` ServiceAccount.
-- Traefik terminates external routing and cert-manager issues TLS certificates (`opspilot.amr.csproject.org`, `novostore.162.248.100.143.nip.io`).
-- Images are built once and imported into the k3s containerd runtime via `k3s ctr images import`.
-- Deployment is driven by GitHub Actions on a self-hosted runner: `docker build` → image import → `kubectl apply -f k8s/` → rollout status checks.
+- When installed, Traefik terminates external routing and cert-manager issues TLS certificates for the configured OpsPilot and NovaStore hosts.
+- Images are built once, tagged with the commit SHA, and published to GHCR.
+- GitHub Actions deploys from a dedicated ARC runner only after approval in the `production` environment. Its credential can manage Deployments, Services, and ConfigMaps in the `default` namespace, but cannot read Secrets or modify RBAC.
+- The ingress manifests require Traefik and cert-manager; they are not installed by the application deployment workflow.
 - Rolling replacement waits for a ready pod before an incident is marked recovered.
 - Incident history is local node/container storage in this portfolio topology; production use should replace it with durable object storage or SQLite.
 - Production monitoring is out of scope for this demo. The repository does not claim Prometheus/Datadog/Mimir collection or real on-call alerting.
@@ -180,6 +181,9 @@ sequenceDiagram
 - The OpsPilot container runs as `nonroot` (UID 65532) on a distroless image.
 - Pod security is restricted with dropped capabilities (`drop: ["ALL"]`), `allowPrivilegeEscalation: false`, and `readOnlyRootFilesystem: true`.
 - A namespace `Role` (`k8s/deploy.yaml`) grants only pod, `pods/log`, and event read/delete access plus bounded deployment get/list/watch/patch/update access.
+- The separate deployer Role (`k8s/deployer-rbac.yaml`) is limited to application Deployments, Services, and ConfigMaps in `default`; it cannot read Secrets or modify RBAC.
+- The `production` GitHub Environment must be restricted to `main`, require an approval reviewer, and hold the `KUBECONFIG` secret. The deployment runner disables automatic Kubernetes service-account token mounting.
+- The deploy job pauses in the Actions run for reviewer approval; only then does it receive the `KUBECONFIG` secret. Revoke its service-account token by deleting and recreating `opspilot-deployer-token`, then replace the environment secret.
 - Gemini credentials come from `GEMINI_API_KEY`; Kubernetes credentials come from an optional `opspilot-ai` Secret, never from a source-controlled key.
 - Discord and OTLP credentials are also injected via optional Secrets (`opspilot-discord`, `opspilot-otel`).
 - Secret values are mounted from `secretKeyRef`, not baked into an image or manifest.
@@ -238,21 +242,12 @@ Run the storefront independently:
 cd demo-projects/fieldworks-store
 go run ./cmd/demo-store
 ```
-Build and deploy OpsPilot to k3s:
+One-time cluster bootstrap (run with a cluster-admin kubeconfig):
 ```bash
-GIT_COMMIT=$(git rev-parse --short=7 HEAD)
-BUILD_TIME=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
-docker build \
-  --build-arg GIT_COMMIT="$GIT_COMMIT" \
-  --build-arg BUILD_TIME="$BUILD_TIME" \
-  -t opspilot:local .
-sudo docker save opspilot:local | sudo k3s ctr images import -
-sudo k3s kubectl apply -f k8s/deploy.yaml
-sudo k3s kubectl apply -f k8s/redirect.yaml
-sudo k3s kubectl rollout status deployment/opspilot --timeout=60s
-sudo k3s kubectl rollout status deployment/demo-store --timeout=60s
+kubectl apply -f rbac.yaml
+kubectl apply -f k8s/deployer-rbac.yaml
 ```
-CI performs the same build/import/apply flow on a self-hosted runner via `.github/workflows/deploy.yml`; `.github/workflows/release.yml` validates conventional commits and publishes semver releases with a changelog.
+Create a `production` GitHub Environment restricted to `main`, require a reviewer, and add a `KUBECONFIG` environment secret for the `opspilot-deployer` ServiceAccount. Pushes to `main` build commit-tagged images in GHCR; the deploy job pauses for approval before using that credential. The deployer Role is namespaced and cannot read Secrets or alter RBAC. `.github/workflows/release.yml` validates conventional commits and publishes semver releases with a changelog.
 ## Validation
 ```bash
 go test ./...

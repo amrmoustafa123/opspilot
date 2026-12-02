@@ -14,8 +14,8 @@ spec:
     spec:
       containers:
         - name: store
-          image: opspilot:local
-          imagePullPolicy: Never
+          image: ghcr.io/amrmoustafa123/opspilot:latest
+          imagePullPolicy: IfNotPresent
           command: ["/demo-store"]
           ports:
             - containerPort: 8081
@@ -114,8 +114,8 @@ spec:
       serviceAccountName: opspilot-sa
       containers:
         - name: opspilot
-          image: opspilot:local
-          imagePullPolicy: Never
+          image: ghcr.io/amrmoustafa123/opspilot:latest
+          imagePullPolicy: IfNotPresent
           env:
             - name: GEMINI_API_KEY
               valueFrom:
@@ -201,8 +201,8 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: opspilot:local
-          imagePullPolicy: Never
+          image: ghcr.io/amrmoustafa123/opspilot:latest
+          imagePullPolicy: IfNotPresent
           command: ["/demo-store"]
           env:
             - name: COMPONENT
@@ -243,8 +243,8 @@ spec:
     spec:
       containers:
         - name: cart
-          image: opspilot:local
-          imagePullPolicy: Never
+          image: ghcr.io/amrmoustafa123/opspilot:latest
+          imagePullPolicy: IfNotPresent
           command: ["/demo-store"]
           env:
             - name: COMPONENT
@@ -285,8 +285,8 @@ spec:
     spec:
       containers:
         - name: payment
-          image: opspilot:local
-          imagePullPolicy: Never
+          image: ghcr.io/amrmoustafa123/opspilot:latest
+          imagePullPolicy: IfNotPresent
           command: ["/demo-store"]
           env:
             - name: COMPONENT
@@ -327,8 +327,8 @@ spec:
     spec:
       containers:
         - name: sqlite
-          image: opspilot:local
-          imagePullPolicy: Never
+          image: ghcr.io/amrmoustafa123/opspilot:latest
+          imagePullPolicy: IfNotPresent
           command: ["/demo-store"]
           env:
             - name: COMPONENT

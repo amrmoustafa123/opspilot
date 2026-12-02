@@ -4,27 +4,64 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  deploy:
+  build-and-push:
     if: github.ref == 'refs/heads/main'
-    runs-on: arc-repo-opspilot
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
-      - name: Build, Import, & Rollout to k3s
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set build time
+        id: build_metadata
         run: |
-          GIT_COMMIT=$(git rev-parse --short=7 HEAD)
-          BUILD_TIME=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
-          sudo docker build \
-            --build-arg GIT_COMMIT="$GIT_COMMIT" \
-            --build-arg BUILD_TIME="$BUILD_TIME" \
-            -t opspilot:local .
-          sudo docker save opspilot:local | sudo k3s ctr images import -
-          # Apply RBAC from rbac.yaml (ClusterRole + ClusterRoleBinding)
-          sudo k3s kubectl apply -f rbac.yaml
-          # Apply k3s manifests
-          sudo k3s kubectl apply -f k8s/deploy.yaml
-          sudo k3s kubectl apply -f k8s/redirect.yaml
-          sudo k3s kubectl rollout restart deployment/opspilot
-          sudo k3s kubectl rollout restart deployment/demo-store
-          sudo k3s kubectl rollout status deployment/opspilot --timeout=120s
-          sudo k3s kubectl rollout status deployment/demo-store --timeout=120s
+          echo "commit=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "value=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/amrmoustafa123/opspilot:${{ github.sha }}
+          build-args: |
+            GIT_COMMIT=${{ steps.build_metadata.outputs.commit }}
+            BUILD_TIME=${{ steps.build_metadata.outputs.value }}
+
+  deploy:
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    runs-on: arc-repo-opspilot-deploy
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.31.4
+      - name: Apply manifests and wait for rollout
+        env:
+          KUBECONFIG_CONTENT: ${{ secrets.KUBECONFIG }}
+          IMAGE: ghcr.io/amrmoustafa123/opspilot:${{ github.sha }}
+        run: |
+          test -n "$KUBECONFIG_CONTENT"
+          KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          printf '%s\n' "$KUBECONFIG_CONTENT" > "$KUBECONFIG"
+          chmod 600 "$KUBECONFIG"
+          export KUBECONFIG
+
+          sed "s#ghcr.io/amrmoustafa123/opspilot:latest#$IMAGE#g" k8s/deploy.yaml | kubectl apply -f -
+
+          for deployment in opspilot demo-store reverse-proxy frontend cart payment sqlite; do
+            kubectl rollout status "deployment/$deployment" --namespace default --timeout=120s
+          done
