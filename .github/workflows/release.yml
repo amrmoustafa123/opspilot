@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: arc-repo-opspilot
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4

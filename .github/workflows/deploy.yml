@@ -5,7 +5,7 @@ on:
 
 jobs:
   deploy:
-    runs-on: arc-repo-opspilot
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Build, Import, & Rollout to k3s
