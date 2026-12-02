@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.4.2] - 2026-12-02
+
+### 🛠️ Maintenance & Refactoring
+
+- ci: enable manual main deployment ([`64646e6`](https://github.com/amrmoustafa123/opspilot/commit/64646e6846f34e4379c4ca4bbaf3c63ad5881367))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.4.0] - 2026-12-02
 
 ### 🚀 Features
