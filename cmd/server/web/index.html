@@ -529,22 +529,27 @@
     }
 
     .shopbar {
-      height: 44px;
-      padding: 0 12px;
+      min-height: 44px;
+      padding: 8px 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 10px;
       background: #fafbfc;
       border-bottom: 1px solid var(--border)
     }
 
     .shopbar strong {
-      font-size: 13px
+      font-size: 13px;
+      min-width: 0
     }
 
     .shopstate {
       font-size: 11px;
-      color: var(--green)
+      color: var(--green);
+      white-space: nowrap;
+      flex-shrink: 0
     }
 
     .shopframe {
