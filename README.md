@@ -1,6 +1,19 @@
-# OpsPilot
-[![Go](https://img.shields.io/badge/go-1.27.1-00ADD8?logo=go&logoColor=white)](https://go.dev/)
-[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-100%25%20compliant-brightgreen.svg)](https://conventionalcommits.org)
+<p align="center">
+  <img src="assets/logo.svg" alt="OpsPilot logo" width="72" height="72" />
+</p>
+
+<h1 align="center">OpsPilot</h1>
+
+<p align="center">
+  <strong>Sub-second Kubernetes triage, zero guesswork.</strong><br/>
+  Streams live pod logs, cluster events, and runbooks into Gemini AI for instant root-cause diagnosis—then executes strictly allowlisted recovery actions with zero-trust guardrails.
+</p>
+
+<p align="center">
+  <a href="https://opspilot.amr.csproject.org/">Live Console</a> · <a href="https://amr.csproject.org/">Portfolio</a><br/><br/>
+  <a href="https://go.dev/"><img src="https://img.shields.io/badge/go-1.27.1-00ADD8?logo=go&logoColor=white" alt="Go" /></a>
+  <a href="https://conventionalcommits.org"><img src="https://img.shields.io/badge/Conventional%20Commits-100%25%20compliant-brightgreen.svg" alt="Conventional Commits" /></a>
+</p>
 
 ## Why I Built It
 
