@@ -15,3 +15,19 @@ func TestHumanPodNameDoesNotReturnInput(t *testing.T) {
 		t.Fatal("human pod name should be friendly, not a raw Kubernetes name")
 	}
 }
+
+func TestStandaloneClientReturnsHealthyPods(t *testing.T) {
+	c := NewStandalone()
+	pods, err := c.ListPods(t.Context(), "default")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(pods) == 0 {
+		t.Fatal("expected at least one simulated pod in standalone mode")
+	}
+	for _, p := range pods {
+		if !p.Ready || p.Phase != "Running" {
+			t.Fatalf("expected pod %s to be Running and Ready", p.Name)
+		}
+	}
+}
