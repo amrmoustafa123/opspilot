@@ -59,7 +59,7 @@ def bump_semver(major, minor, patch, bump_type):
 def get_commits_since(tag):
     rev_range = f"{tag}..HEAD" if tag else "HEAD"
     log_format = "%H%x00%s%x00%b"
-    raw = run(f"git log {rev_range} --pretty=format:'{log_format}'")
+    raw = run(f"git log {rev_range} --no-merges --pretty=format:'{log_format}'")
     if not raw:
         return []
 
