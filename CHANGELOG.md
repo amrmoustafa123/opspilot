@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.4.1] - 2026-12-02
+
+### 🐛 Bug Fixes
+
+- fix(ci): restore cluster runner and skip merge commits ([`b1ef4ce`](https://github.com/amrmoustafa123/opspilot/commit/b1ef4ce0a59d8d8bda677aaf3aa64a330282c193))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.4.0] - 2026-12-02
 
 ### 🚀 Features
