@@ -3,6 +3,35 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.4.0] - 2026-12-02
+
+### 🚀 Features
+
+- feat(k8s): add standalone fallback mode and persistent compose setup ([`063da6c`](https://github.com/amrmoustafa123/opspilot/commit/063da6cc4d4b3dcf7a04814b37822fe36115f580))
+- feat: add Google Tag Manager tracking to OpsPilot and demo store - Added GTM script to opspilot control panel (cmd/server/web/index.html) - Added GTM script to demo store (demo-projects/fieldworks-store/cmd/demo-store/web/index.html) - GTM ID: GTM-5FG37L3L ([`76e61cd`](https://github.com/amrmoustafa123/opspilot/commit/76e61cd65b96585c8a5f9ffdca0657a5b30fe2af))
+- feat(ui): add plausible analytics ([`52cf558`](https://github.com/amrmoustafa123/opspilot/commit/52cf5589225ec40a2604a46dcb255b00e2ee1bab))
+- feat(ui): update system design to display 4x4 component grid ([`c663ade`](https://github.com/amrmoustafa123/opspilot/commit/c663adecdf02c15952c261c0504f5b28ce43ab3e))
+
+### 🐛 Bug Fixes
+
+- fix(ui): improve store zoom layout and inject git build metadata ([`7a552a2`](https://github.com/amrmoustafa123/opspilot/commit/7a552a2c9f48c74d1de7aeabda11e6b8a4f77214))
+- fix(ui): run demo-store sidecar and clean up system design grid ([`5430b87`](https://github.com/amrmoustafa123/opspilot/commit/5430b874af22b31f2f5e4fdf447de034e50c253d))
+- fix(readme): Remove GitHub Version badge from README ([`edd1e87`](https://github.com/amrmoustafa123/opspilot/commit/edd1e879c7da50b3199fbe89732218df4cde3db5))
+- fix(ui): fix architecture diagram SVG rendering - Fixed updateArchitectureLinks() calculating store box dimensions - Changed hardcoded width:0/height:0 to Math.max(1, right-left) and Math.max(1, bottom-top) - Prevents SVG path curves from breaking when store pods evict or change ([`a606139`](https://github.com/amrmoustafa123/opspilot/commit/a6061398719fd8e8226bb6bd6ea60142c18dbb84))
+- fix(ui): prevent service node flickering on missing pod list ([`01b6c74`](https://github.com/amrmoustafa123/opspilot/commit/01b6c74c0d0a66a85b8065ff71ed7d19aeeda7c3))
+- fix(ui): prevent cart button link wrap on mobile ([`538f5f6`](https://github.com/amrmoustafa123/opspilot/commit/538f5f6c948a9f92a20d284969ca7fd70b345c3e))
+- fix: fix mermaid diagram syntax for node labels with parentheses ([`5a5c87b`](https://github.com/amrmoustafa123/opspilot/commit/5a5c87b03a27c9408ea515358026c5b6572d6d94))
+
+### 🛠️ Maintenance & Refactoring
+
+- ci: switch workflows to ubuntu-latest runners ([`1e06f23`](https://github.com/amrmoustafa123/opspilot/commit/1e06f23c0dfe41b8139b494063b95fc775f21b7f))
+- docs: add OpsPilot logo and product tagline to README ([`1dfa9d7`](https://github.com/amrmoustafa123/opspilot/commit/1dfa9d7229d68f4d28fa864847c4cc80b9d3834d))
+- chore: update GitHub repository links to amrmoustafa123/opspilot ([`6076a51`](https://github.com/amrmoustafa123/opspilot/commit/6076a519ef07c944842b065cbb9cf344055e340e))
+- chore: update runs-on field for workflows to the custom runner ([`2809f34`](https://github.com/amrmoustafa123/opspilot/commit/2809f3470dee037bc76e8b8b5572be2094435ba1))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.3.3] - 2026-11-29
 
 ### 🛠️ Maintenance & Refactoring
