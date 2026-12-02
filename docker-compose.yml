@@ -1,4 +1,12 @@
 services:
+  demo-store:
+    build: .
+    container_name: opspilot-demo-store
+    entrypoint: ["/demo-store"]
+    environment:
+      APP_ADDR: ":8081"
+    restart: always
+
   opspilot:
     build: .
     container_name: opspilot
@@ -6,4 +14,8 @@ services:
       - "127.0.0.1:8082:8080"
     env_file:
       - .env
+    environment:
+      STORE_URL: http://demo-store:8081
+    depends_on:
+      - demo-store
     restart: always

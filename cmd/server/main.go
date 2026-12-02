@@ -396,6 +396,13 @@ func withSecurityHeaders(next http.Handler) http.Handler {
 	})
 }
 
+func storeBaseURL() string {
+	if v := strings.TrimRight(strings.TrimSpace(os.Getenv("STORE_URL")), "/"); v != "" {
+		return v
+	}
+	return "http://demo-store-svc"
+}
+
 func main() {
 	loadIncidentHistory("./data/incidents.json")
 	k8sClient, err := k8s.NewInCluster()
@@ -510,7 +517,7 @@ func main() {
 		_ = json.NewEncoder(w).Encode(map[string]any{"pods": pods, "server_ts": time.Now().Format("15:04:05")})
 	})
 
-	storeURL, _ := url.Parse("http://demo-store-svc/")
+	storeURL, _ := url.Parse(storeBaseURL() + "/")
 	storeProxy := httputil.NewSingleHostReverseProxy(storeURL)
 	originalDirector := storeProxy.Director
 	storeProxy.Director = func(r *http.Request) {
@@ -525,7 +532,7 @@ func main() {
 	// Live proxy to the real NovaStore sample app so recruiters see real container load-balancing & outages
 	mux.HandleFunc("/api/store-preview", func(w http.ResponseWriter, r *http.Request) {
 		client := &http.Client{Timeout: 1500 * time.Millisecond}
-		resp, err := client.Get("http://demo-store-svc/")
+		resp, err := client.Get(storeBaseURL() + "/")
 		if err != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte(`<div style="font-family:system-ui;background:#450a0a;color:#fecaca;padding:16px;border-radius:8px;border:1px solid #991b1b;"><strong>🚨 503 SERVICE UNAVAILABLE:</strong> NovaStore container crashed! Waiting for Kubernetes + guarded OpsPilot recovery...</div>`))
@@ -541,8 +548,8 @@ func main() {
 		w.Header().Set("Cache-Control", "no-store")
 		client := &http.Client{Timeout: 1500 * time.Millisecond}
 
-		statusResp, statusErr := client.Get("http://demo-store-svc/api/status")
-		productsResp, productsErr := client.Get("http://demo-store-svc/api/products")
+		statusResp, statusErr := client.Get(storeBaseURL() + "/api/status")
+		productsResp, productsErr := client.Get(storeBaseURL() + "/api/products")
 		statusHealthy := statusErr == nil
 		productsHealthy := productsErr == nil
 		if statusResp != nil {
@@ -766,7 +773,7 @@ func main() {
 		client := &http.Client{Timeout: 2 * time.Second}
 		for i := 0; i < len(targets); i++ {
 			if strings.HasPrefix(targets[i], "demo-store") {
-				_, _ = client.Post("http://demo-store-svc/crash", "text/plain", nil)
+				_, _ = client.Post(storeBaseURL()+"/crash", "text/plain", nil)
 			}
 		}
 		time.Sleep(350 * time.Millisecond)

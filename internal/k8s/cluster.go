@@ -56,7 +56,7 @@ func NewStandalone() *Client {
 func (c *Client) ListPods(ctx context.Context, namespace string) ([]PodStatus, error) {
 	if c.cs == nil {
 		return []PodStatus{
-			{Name: "fieldworks-store-7d9f4b6c8-x9k2m", DisplayName: HumanPodName("fieldworks-store-7d9f4b6c8-x9k2m"), Phase: "Running", Restarts: 0, Ready: true, ReadyContainers: 1, TotalContainers: 1},
+			{Name: "demo-store-7d9f4b6c8-x9k2m", DisplayName: HumanPodName("demo-store-7d9f4b6c8-x9k2m"), Phase: "Running", Restarts: 0, Ready: true, ReadyContainers: 1, TotalContainers: 1},
 			{Name: "opspilot-server-5c8b7f4d-m3p9q", DisplayName: HumanPodName("opspilot-server-5c8b7f4d-m3p9q"), Phase: "Running", Restarts: 0, Ready: true, ReadyContainers: 1, TotalContainers: 1},
 		}, nil
 	}

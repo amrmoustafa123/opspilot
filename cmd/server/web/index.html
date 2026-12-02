@@ -1842,7 +1842,6 @@
       justify-content: space-between;
       gap: 6px;
       min-height: 38px;
-      margin-bottom: 6px;
       padding: 7px 8px;
       border: 1px solid #263240;
       border-radius: 6px;
@@ -1857,8 +1856,8 @@
       opacity: 0.5;
     }
 
-    .service-node:last-child {
-      margin-bottom: 0
+    .service-node.empty span:last-child {
+      display: none;
     }
 
     .service-node span:last-child {
@@ -3427,14 +3426,6 @@
                   <div class="service-node" data-component="sqlite"><span>SQLite DB</span><span></span></div>
                   <div class="service-node" data-component="opspilot-control"><span>OpsPilot Control</span><span></span></div>
                   <div class="service-node" data-component="opspilot-agent"><span>OpsPilot Agent</span><span></span></div>
-                  <div class="service-node empty"><span></span><span></span></div>
-                  <div class="service-node empty"><span></span><span></span></div>
-                  <div class="service-node empty"><span></span><span></span></div>
-                  <div class="service-node empty"><span></span><span></span></div>
-                  <div class="service-node empty"><span></span><span></span></div>
-                  <div class="service-node empty"><span></span><span></span></div>
-                  <div class="service-node empty"><span></span><span></span></div>
-                  <div class="service-node empty"><span></span><span></span></div>
                 </div>
               </div>
               <table class="table">
