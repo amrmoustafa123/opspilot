@@ -1,0 +1,9 @@
+services:
+  opspilot:
+    build: .
+    container_name: opspilot
+    ports:
+      - "127.0.0.1:8082:8080"
+    env_file:
+      - .env
+    restart: always

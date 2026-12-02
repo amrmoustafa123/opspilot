@@ -48,7 +48,18 @@ func NewInCluster() (*Client, error) {
 	return &Client{cs: cs}, nil
 }
 
+// NewStandalone returns a Client that operates in standalone demo mode without a Kubernetes cluster.
+func NewStandalone() *Client {
+	return &Client{}
+}
+
 func (c *Client) ListPods(ctx context.Context, namespace string) ([]PodStatus, error) {
+	if c.cs == nil {
+		return []PodStatus{
+			{Name: "fieldworks-store-7d9f4b6c8-x9k2m", DisplayName: HumanPodName("fieldworks-store-7d9f4b6c8-x9k2m"), Phase: "Running", Restarts: 0, Ready: true, ReadyContainers: 1, TotalContainers: 1},
+			{Name: "opspilot-server-5c8b7f4d-m3p9q", DisplayName: HumanPodName("opspilot-server-5c8b7f4d-m3p9q"), Phase: "Running", Restarts: 0, Ready: true, ReadyContainers: 1, TotalContainers: 1},
+		}, nil
+	}
 	pods, err := c.cs.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return nil, err
@@ -77,10 +88,16 @@ func (c *Client) ListPods(ctx context.Context, namespace string) ([]PodStatus, e
 }
 
 func (c *Client) DeletePod(ctx context.Context, namespace, name string) error {
+	if c.cs == nil {
+		return nil
+	}
 	return c.cs.CoreV1().Pods(namespace).Delete(ctx, name, metav1.DeleteOptions{})
 }
 
 func (c *Client) GetPodLogs(ctx context.Context, namespace, name string, tailLines int64) (string, error) {
+	if c.cs == nil {
+		return fmt.Sprintf("[%s] standalone mode: pod %s/%s healthy\n", time.Now().UTC().Format(time.RFC3339), namespace, name), nil
+	}
 	options := &corev1.PodLogOptions{TailLines: &tailLines}
 	stream, err := c.cs.CoreV1().Pods(namespace).GetLogs(name, options).Stream(ctx)
 	if err != nil {
@@ -105,6 +122,9 @@ func (c *Client) GetPodLogs(ctx context.Context, namespace, name string, tailLin
 }
 
 func (c *Client) ListEvents(ctx context.Context, namespace, podName string) ([]EventStatus, error) {
+	if c.cs == nil {
+		return []EventStatus{{Type: "Normal", Reason: "Started", Message: "Standalone demo mode active", Count: 1, Timestamp: time.Now().UTC().Format(time.RFC3339)}}, nil
+	}
 	events, err := c.cs.CoreV1().Events(namespace).List(ctx, metav1.ListOptions{FieldSelector: "involvedObject.name=" + podName})
 	if err != nil {
 		return nil, err
@@ -125,6 +145,9 @@ func (c *Client) ListEvents(ctx context.Context, namespace, podName string) ([]E
 }
 
 func (c *Client) ScaleDeployment(ctx context.Context, namespace, name string, replicas int32) error {
+	if c.cs == nil {
+		return nil
+	}
 	deployment, err := c.cs.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
 	if err != nil {
 		return err

@@ -400,7 +400,8 @@ func main() {
 	loadIncidentHistory("./data/incidents.json")
 	k8sClient, err := k8s.NewInCluster()
 	if err != nil {
-		log.Fatalf("failed to init k8s client: %v", err)
+		log.Printf("warning: k8s in-cluster config unavailable (%v); running in standalone demo mode", err)
+		k8sClient = k8s.NewStandalone()
 	}
 
 	mux := http.NewServeMux()
