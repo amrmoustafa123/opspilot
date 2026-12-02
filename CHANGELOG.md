@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.4.3] - 2026-12-02
+
+### 🛠️ Maintenance & Refactoring
+
+- ci(deploy): gate k3s rollout behind environment approval ([`9f2e70b`](https://github.com/amrmoustafa123/opspilot/commit/9f2e70b22c25f5e92d489813546c79c5287fd90c))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.4.2] - 2026-12-02
 
 ### 🛠️ Maintenance & Refactoring
