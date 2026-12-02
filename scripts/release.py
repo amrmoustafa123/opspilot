@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPO_URL = "https://github.com/oceansync/opspilot"
+REPO_URL = "https://github.com/amrmoustafa123/opspilot"
 INITIAL_VERSION = "v1.0.0"
 
 
