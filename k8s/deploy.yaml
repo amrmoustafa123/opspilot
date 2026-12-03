@@ -112,6 +112,7 @@ spec:
         app: opspilot
     spec:
       serviceAccountName: opspilot-sa
+      automountServiceAccountToken: true
       containers:
         - name: opspilot
           image: ghcr.io/amrmoustafa123/opspilot:latest

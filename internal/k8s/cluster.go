@@ -148,12 +148,13 @@ func (c *Client) ScaleDeployment(ctx context.Context, namespace, name string, re
 	if c.cs == nil {
 		return nil
 	}
-	deployment, err := c.cs.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
+	deployments := c.cs.AppsV1().Deployments(namespace)
+	scale, err := deployments.GetScale(ctx, name, metav1.GetOptions{})
 	if err != nil {
 		return err
 	}
-	deployment.Spec.Replicas = &replicas
-	_, err = c.cs.AppsV1().Deployments(namespace).Update(ctx, deployment, metav1.UpdateOptions{})
+	scale.Spec.Replicas = replicas
+	_, err = deployments.UpdateScale(ctx, name, scale, metav1.UpdateOptions{})
 	return err
 }
 
