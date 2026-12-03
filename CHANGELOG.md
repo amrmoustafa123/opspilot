@@ -3,6 +3,16 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.4.6] - 2026-12-03
+
+### 🛠️ Maintenance & Refactoring
+
+- chore(deps): bump actions/checkout from 4 to 7 ([`949ac70`](https://github.com/amrmoustafa123/opspilot/commit/949ac7000f492d73ae90ad2c43ab56a47ee602ab))
+- chore(deps): bump actions/setup-python from 5 to 7 ([`15fbb41`](https://github.com/amrmoustafa123/opspilot/commit/15fbb4128e36ead6581939c17fd5dc077a8bd4ae))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.4.5] - 2026-12-03
 
 ### 🐛 Bug Fixes
