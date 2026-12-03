@@ -33,7 +33,10 @@ rules:
       - cart
       - payment
       - sqlite
-    verbs: ["get", "list", "watch", "patch", "update"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["list", "watch"]
   - apiGroups: [""]
     resources: ["services", "configmaps"]
     verbs: ["create"]

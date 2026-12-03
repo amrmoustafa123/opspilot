@@ -60,8 +60,16 @@ jobs:
           chmod 600 "$KUBECONFIG"
           export KUBECONFIG
 
+          deployments=(opspilot demo-store reverse-proxy frontend cart payment sqlite)
+          for verb in list watch; do
+            if ! kubectl auth can-i "$verb" deployments.apps --namespace default >/dev/null; then
+              echo "::error::The deployer ServiceAccount lacks '$verb' permission for Deployments in default. Reapply k8s/deployer-rbac.yaml with a cluster-admin kubeconfig."
+              exit 1
+            fi
+          done
+
           sed "s#ghcr.io/amrmoustafa123/opspilot:latest#$IMAGE#g" k8s/deploy.yaml | kubectl apply -f -
 
-          for deployment in opspilot demo-store reverse-proxy frontend cart payment sqlite; do
+          for deployment in "${deployments[@]}"; do
             kubectl rollout status "deployment/$deployment" --namespace default --timeout=120s
           done
