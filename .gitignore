@@ -7,3 +7,7 @@ data/
 *.sqlite3
 __pycache__/
 *.pyc
+
+# Ignore binaries
+bin/
+opspilot
