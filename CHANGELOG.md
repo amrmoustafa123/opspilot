@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.4.5] - 2026-12-03
+
+### 🐛 Bug Fixes
+
+- fix(deploy): allow scoped rollout status watches ([`8df596b`](https://github.com/amrmoustafa123/opspilot/commit/8df596bdfa58fb75dddd43d4b95da8bd9d20c1d0))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.4.4] - 2026-12-03
 
 ### 🛠️ Maintenance & Refactoring
