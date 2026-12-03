@@ -16,6 +16,7 @@ services:
       - .env
     environment:
       STORE_URL: http://demo-store:8081
+      RUNTIME_MODE: docker-compose
     depends_on:
       - demo-store
     restart: always
