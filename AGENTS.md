@@ -77,6 +77,15 @@ For incident and Kubernetes changes, also run the targeted package tests:
 go test ./cmd/server ./internal/k8s ./internal/ai
 ```
 
+## Change delivery
+
+- All changes intended for `main` MUST be delivered through a pull request.
+- Never push commits directly to `main`, even when the change is small or urgent.
+- Create or use a topic branch, push only that branch, and open a PR targeting
+  `main`. Merge only through the PR after required checks pass.
+- If you cannot create or update a PR, leave the work on the topic branch and
+  report the blocker; do not bypass the PR process.
+
 ## Commit and release conventions
 
 All commits in this repository MUST strictly follow the [Conventional Commits](https://www.conventionalcommits.org/) specification. Non-conforming commits fail CI and block release publishing.
