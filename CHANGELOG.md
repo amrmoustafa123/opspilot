@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.4.4] - 2026-12-03
+
+### 🛠️ Maintenance & Refactoring
+
+- ci(deploy): auto-deploy owner-triggered runs ([`b129128`](https://github.com/amrmoustafa123/opspilot/commit/b129128173a279a81b0f4f2553cb2a2dff556f40))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.4.3] - 2026-12-02
 
 ### 🛠️ Maintenance & Refactoring
