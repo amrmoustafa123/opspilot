@@ -3587,16 +3587,18 @@
       const controlBox = control.getBoundingClientRect();
       const storeNodes = [...topology.querySelectorAll('.store-copy')];
       const visibleStoreBoxes = storeNodes.map(node => node.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0);
-      const storeBox = visibleStoreBoxes.length
-        ? {
-          left: Math.min(...visibleStoreBoxes.map(rect => rect.left)),
-          right: Math.max(...visibleStoreBoxes.map(rect => rect.right)),
-          top: Math.min(...visibleStoreBoxes.map(rect => rect.top)),
-          bottom: Math.max(...visibleStoreBoxes.map(rect => rect.bottom)),
+      let storeBox = store.getBoundingClientRect();
+      if (visibleStoreBoxes.length) {
+        const left = Math.min(...visibleStoreBoxes.map(rect => rect.left));
+        const right = Math.max(...visibleStoreBoxes.map(rect => rect.right));
+        const top = Math.min(...visibleStoreBoxes.map(rect => rect.top));
+        const bottom = Math.max(...visibleStoreBoxes.map(rect => rect.bottom));
+        storeBox = {
+          left, right, top, bottom,
           width: Math.max(1, right - left),
           height: Math.max(1, bottom - top)
-        }
-        : store.getBoundingClientRect();
+        };
+      }
       const customerBox = customer.getBoundingClientRect();
       svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
 
