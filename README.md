@@ -272,6 +272,7 @@ One-time cluster bootstrap (run with a cluster-admin kubeconfig):
 kubectl apply -f rbac.yaml
 kubectl apply -f k8s/deployer-rbac.yaml
 ```
+Reapply `k8s/deployer-rbac.yaml` with a cluster-admin kubeconfig whenever its permissions change. Before applying application manifests, the deploy workflow checks that the deployer can list and watch Deployments in `default`; it stops with an actionable error if cluster RBAC is stale.
 Create a `production` GitHub Environment restricted to `main`, require a reviewer, and add a `KUBECONFIG` environment secret for the `opspilot-deployer` ServiceAccount. Pushes to `main` build commit-tagged images in GHCR; the deploy job pauses for approval before using that credential. The deployer Role is namespaced and cannot read Secrets or alter RBAC. `.github/workflows/release.yml` validates conventional commits and publishes semver releases with a changelog.
 
 ### Branch PRs and MergeCheck
