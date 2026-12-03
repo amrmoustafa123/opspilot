@@ -172,7 +172,7 @@ sequenceDiagram
 - OpsPilot runs 1 replica with a dedicated `opspilot-sa` ServiceAccount.
 - When installed, Traefik terminates external routing and cert-manager issues TLS certificates for the configured OpsPilot and NovaStore hosts.
 - Images are built once, tagged with the commit SHA, and published to GHCR.
-- GitHub Actions deploys from a dedicated ARC runner only after approval in the `production` environment. Its credential can manage Deployments, Services, and ConfigMaps in the `default` namespace, but cannot read Secrets or modify RBAC.
+- GitHub Actions deploys from a dedicated ARC runner. Runs triggered by `amrmoustafa123` use the `production-auto` environment; other runs require approval in `production`. Both environments must be restricted to `main` and configured with the `KUBECONFIG` secret. The deployer credential can manage Deployments, Services, and ConfigMaps in the `default` namespace, but cannot read Secrets or modify RBAC.
 - The ingress manifests require Traefik and cert-manager; they are not installed by the application deployment workflow.
 - Rolling replacement waits for a ready pod before an incident is marked recovered.
 - Incident history is local node/container storage in this portfolio topology; production use should replace it with durable object storage or SQLite.
@@ -182,8 +182,8 @@ sequenceDiagram
 - Pod security is restricted with dropped capabilities (`drop: ["ALL"]`), `allowPrivilegeEscalation: false`, and `readOnlyRootFilesystem: true`.
 - A namespace `Role` (`k8s/deploy.yaml`) grants only pod, `pods/log`, and event read/delete access plus bounded deployment get/list/watch/patch/update access.
 - The separate deployer Role (`k8s/deployer-rbac.yaml`) is limited to application Deployments, Services, and ConfigMaps in `default`; it cannot read Secrets or modify RBAC.
-- The `production` GitHub Environment must be restricted to `main`, require an approval reviewer, and hold the `KUBECONFIG` secret. The deployment runner disables automatic Kubernetes service-account token mounting.
-- The deploy job pauses in the Actions run for reviewer approval; only then does it receive the `KUBECONFIG` secret. Revoke its service-account token by deleting and recreating `opspilot-deployer-token`, then replace the environment secret.
+- The `production` GitHub Environment must be restricted to `main`, require an approval reviewer, and hold the `KUBECONFIG` secret. The `production-auto` environment must also be restricted to `main`, but needs no reviewer; it holds the same `KUBECONFIG` secret for runs triggered by `amrmoustafa123`. The deployment runner disables automatic Kubernetes service-account token mounting.
+- Runs by other actors pause in the Actions run for reviewer approval; only then do they receive the `KUBECONFIG` secret. Revoke the deployer service-account token by deleting and recreating `opspilot-deployer-token`, then replace the secret in both environments.
 - Gemini credentials come from `GEMINI_API_KEY`; Kubernetes credentials come from an optional `opspilot-ai` Secret, never from a source-controlled key.
 - Discord and OTLP credentials are also injected via optional Secrets (`opspilot-discord`, `opspilot-otel`).
 - Secret values are mounted from `secretKeyRef`, not baked into an image or manifest.

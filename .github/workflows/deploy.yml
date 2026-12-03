@@ -42,7 +42,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: arc-repo-opspilot-deploy
     environment:
-      name: production
+      name: ${{ github.actor == 'amrmoustafa123' && 'production-auto' || 'production' }}
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-kubectl@v4
