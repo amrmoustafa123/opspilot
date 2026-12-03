@@ -73,6 +73,28 @@ func TestLoadIncidentHistoryReconcilesContradictoryStatus(t *testing.T) {
 	}
 }
 
+func TestLoadIncidentHistoryPreservesRecoveryWhenDiagnosisFails(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "incidents.json")
+	payload := []byte(`[{"id":"INC-DIAGNOSIS-FAILED","target_pod":"demo-store-docker","scenario":"Slow checkout response","status":"Recovered","auto_healed":true,"diagnosis":{"action":"none"}}]`)
+	if err := os.WriteFile(path, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	incidentsMu.Lock()
+	incidents = nil
+	totalIncidents = 0
+	resolvedIncidents = 0
+	incidentsMu.Unlock()
+
+	loadIncidentHistory(path)
+
+	incidentsMu.RLock()
+	defer incidentsMu.RUnlock()
+	if len(incidents) != 1 || !incidents[0].AutoHealed || incidents[0].Status != "Recovered" {
+		t.Fatalf("diagnosis failure erased verified recovery: %+v", incidents)
+	}
+}
+
 func TestReconcileRecoveredIncidents(t *testing.T) {
 	incidentsMu.Lock()
 	incidents = []Incident{{

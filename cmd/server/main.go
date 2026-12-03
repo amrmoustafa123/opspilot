@@ -257,8 +257,7 @@ func loadIncidentHistory(path string) {
 		return
 	}
 	for i := range stored {
-		generationFailed := stored[i].Diagnosis.Action == "none" ||
-			strings.Contains(strings.ToLower(stored[i].Scenario), "generation failed")
+		generationFailed := strings.Contains(strings.ToLower(stored[i].Scenario), "generation failed")
 		if generationFailed {
 			stored[i].AutoHealed = false
 			stored[i].Status = "Remediation blocked"
@@ -291,8 +290,7 @@ func reconcileRecoveredIncidents(pods []k8s.PodStatus) bool {
 	incidentsMu.Lock()
 	for i := range incidents {
 		incident := &incidents[i]
-		generationFailed := incident.Diagnosis.Action == "none" ||
-			strings.Contains(strings.ToLower(incident.Scenario), "generation failed")
+		generationFailed := strings.Contains(strings.ToLower(incident.Scenario), "generation failed")
 		if generationFailed {
 			if incident.AutoHealed || strings.EqualFold(incident.Status, "Recovered") {
 				incident.AutoHealed = false
@@ -650,13 +648,14 @@ func main() {
 			plan, err := ai.GenerateOutage(ctx)
 			if err != nil {
 				failure := err.Error()
-				isRateLimitExhausted := strings.Contains(strings.ToLower(failure), "rate limit") ||
+				isAIUnavailable := strings.Contains(strings.ToLower(failure), "rate limit") ||
+					strings.Contains(strings.ToLower(failure), "temporarily unavailable") ||
 					strings.Contains(strings.ToLower(failure), "temporarily disabled")
 				rootCause := "Gemini could not generate a permitted outage plan."
 				fixMsg := "No remediation was needed; retry after the Gemini outage-generation error is resolved."
-				if isRateLimitExhausted {
-					rootCause = "AI features temporarily disabled due to rate limits across all models."
-					fixMsg = "AI features will re-enable automatically once rate limits reset. In the meantime, manual outages remain available."
+				if isAIUnavailable {
+					rootCause = "Gemini models are temporarily unavailable."
+					fixMsg = "AI outage generation can be retried after the provider cooldown. Manual outage simulations remain available."
 				}
 				incID := fmt.Sprintf("INC-%06d", time.Now().UnixNano()%1000000)
 				failedIncident := Incident{
@@ -694,7 +693,7 @@ func main() {
 				}
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusServiceUnavailable)
-				_ = json.NewEncoder(w).Encode(map[string]any{"error": failure, "ai_disabled": isRateLimitExhausted})
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": failure, "ai_disabled": isAIUnavailable})
 				return
 			}
 			requested = plan.Severity

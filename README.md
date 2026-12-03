@@ -15,6 +15,20 @@
   <a href="https://conventionalcommits.org"><img src="https://img.shields.io/badge/Conventional%20Commits-100%25%20compliant-brightgreen.svg" alt="Conventional Commits" /></a>
 </p>
 
+## Live dashboard
+
+<p align="center">
+  <img src="assets/demo/opspilot-dashboard.png" alt="OpsPilot Docker Compose reliability console and NovaStore preview" width="100%" />
+</p>
+
+<p align="center">
+  <a href="assets/demo/opspilot-demo.mp4">
+    <img src="assets/demo/opspilot-demo.gif" alt="Short OpsPilot dashboard walkthrough; open the MP4 video" width="100%" />
+  </a><br />
+  <a href="assets/demo/opspilot-demo.mp4">Watch the 10-second MP4 walkthrough</a><br />
+  <a href="assets/demo/opspilot-outage-walkthrough.mp4">Watch the full six-scenario outage and recovery walkthrough (MP4)</a>
+</p>
+
 ## Why I Built It
 
 I built OpsPilot because I spent countless hours manually correlating pod logs, Kubernetes events, and runbooks during outages. The frustrating problem was that standard metrics alerts often failed to capture root-cause context, and I never had actionable remediation quickly. During cascading failures, MTTR was lengthy because I had to manually collect evidence and worry about whether automated commands might risk destructive actions in production. I needed a transparent, guardrailed system that collects live cluster evidence, queries AI diagnosis safely, and enforces strict allowlists before executing any recovery steps. Now, I no longer have that problem, and it solved this problem for me.
@@ -248,6 +262,12 @@ kubectl apply -f rbac.yaml
 kubectl apply -f k8s/deployer-rbac.yaml
 ```
 Create a `production` GitHub Environment restricted to `main`, require a reviewer, and add a `KUBECONFIG` environment secret for the `opspilot-deployer` ServiceAccount. Pushes to `main` build commit-tagged images in GHCR; the deploy job pauses for approval before using that credential. The deployer Role is namespaced and cannot read Secrets or alter RBAC. `.github/workflows/release.yml` validates conventional commits and publishes semver releases with a changelog.
+
+### Branch PRs and MergeCheck
+
+`.github/workflows/auto-pr.yml` opens a PR to `main` for non-main branch pushes by `amrmoustafa123`. Add a repository Actions secret named `PR_CREATION_TOKEN` containing a fine-grained PAT for this repository with **Contents: read** and **Pull requests: read and write**. Using this PAT allows the PR's normal GitHub Actions workflows to run.
+
+Install the MergeCheck GitHub App on this repository with its documented permissions (pull requests read/write, commit statuses read/write, contents read, metadata read) and subscribe it to pull-request events. MergeCheck then receives the PR webhook, runs its isolated test and scan pipeline, and posts or updates its result comment and commit status. `.mergecheck.yml` configures the sandbox to run `go test ./...` with Go 1.27.1. MergeCheck reads this config from the PR's base branch, so merge the config to `main` before expecting it to apply to later PRs. The service's default Go test image is also Go 1.27.1, so the bootstrap PR is compatible before its repo config is on `main`.
 ## Validation
 ```bash
 go test ./...

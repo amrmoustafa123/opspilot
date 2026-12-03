@@ -3795,14 +3795,14 @@
       const aiToggle = document.getElementById('auto-chaos');
       if (aiBtn) {
         if (isAITemporarilyDisabled) {
-          aiBtn.setAttribute('title', reason || 'AI features temporarily disabled due to rate limits');
+          aiBtn.setAttribute('title', reason || 'Gemini AI is temporarily unavailable');
         } else {
           aiBtn.setAttribute('title', 'Manual mode: generate and inject one random AI-created outage now. This does not enable automatic outages.');
         }
       }
       if (isAITemporarilyDisabled && aiToggle && aiToggle.checked) {
         aiToggle.checked = false;
-        showToast('AI features temporarily disabled due to rate limits', 'error');
+        showToast('Gemini AI is temporarily unavailable; manual outage simulations remain available', 'error');
       }
     }
 
@@ -4179,7 +4179,7 @@
           ? 'AI-induced outage - '
           : '';
       if (aiGenerated && isAITemporarilyDisabled) {
-        showToast(prefix + 'AI features temporarily disabled due to rate limits', 'error');
+        showToast(prefix + 'Gemini AI is temporarily unavailable; manual outage simulations remain available', 'error');
         return;
       }
 
@@ -4224,8 +4224,8 @@
           message = 'Outage request timed out';
         } else if (/gemini api key is not configured/i.test(detail)) {
           message = 'AI outage unavailable: Gemini API key is not configured';
-        } else if (/rate limit|ratelimit|quota exceeded|exceeded your current quota|429|temporarily disabled/i.test(detail)) {
-          message = 'AI features temporarily disabled due to rate limits';
+        } else if (/rate limit|ratelimit|quota exceeded|exceeded your current quota|429|503|temporarily disabled|temporarily unavailable|service unavailable/i.test(detail)) {
+          message = 'Gemini AI is temporarily unavailable; manual outage simulations remain available';
           updateAIDisabledUI(true, message);
         } else if (/model.*no longer available|not_found|404/i.test(detail)) {
           message = 'AI outage unavailable: Gemini model unavailable or retired';

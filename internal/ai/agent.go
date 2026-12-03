@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -27,18 +28,19 @@ var DefaultGeminiModels = []string{
 }
 
 const (
-	DefaultGeminiModel       = "gemini-3.5-flash"
-	GeminiModel              = DefaultGeminiModel
-	DefaultRateLimitCooldown = 10 * time.Minute
+	DefaultGeminiModel         = "gemini-3.5-flash"
+	GeminiModel                = DefaultGeminiModel
+	DefaultRateLimitCooldown   = 10 * time.Minute
+	DefaultUnavailableCooldown = 30 * time.Second
 )
 
 var geminiModel = DefaultGeminiModel
 
 var (
 	modelMu           sync.RWMutex
-	rateLimitedModels = make(map[string]time.Time)
+	unavailableModels = make(map[string]time.Time)
 	aiDisabledUntil   time.Time
-	aiDisabledReason  = "AI features temporarily disabled: rate limits exceeded across all models"
+	aiDisabledReason  = "AI features temporarily unavailable: all Gemini models are rate limited or temporarily unavailable"
 	activeModelIndex  int
 )
 
@@ -81,13 +83,13 @@ func CurrentGeminiModel() string {
 
 	if activeModelIndex >= 0 && activeModelIndex < len(pool) {
 		current := pool[activeModelIndex]
-		if until, ok := rateLimitedModels[current]; !ok || now.After(until) {
+		if until, ok := unavailableModels[current]; !ok || now.After(until) {
 			return current
 		}
 	}
 
 	for i, m := range pool {
-		if until, ok := rateLimitedModels[m]; !ok || now.After(until) {
+		if until, ok := unavailableModels[m]; !ok || now.After(until) {
 			activeModelIndex = i
 			return m
 		}
@@ -122,7 +124,7 @@ func IsAIDisabled() (bool, string) {
 	allExhausted := true
 	var earliestExpiry time.Time
 	for _, m := range pool {
-		until, ok := rateLimitedModels[m]
+		until, ok := unavailableModels[m]
 		if !ok || now.After(until) {
 			allExhausted = false
 			break
@@ -141,7 +143,7 @@ func IsAIDisabled() (bool, string) {
 	return false, ""
 }
 
-func MarkModelRateLimited(model string, cooldown ...time.Duration) (string, error) {
+func MarkModelUnavailable(model string, cooldown ...time.Duration) (string, error) {
 	modelMu.Lock()
 	defer modelMu.Unlock()
 
@@ -150,14 +152,14 @@ func MarkModelRateLimited(model string, cooldown ...time.Duration) (string, erro
 		cd = cooldown[0]
 	}
 	now := time.Now()
-	rateLimitedModels[model] = now.Add(cd)
+	unavailableModels[model] = now.Add(cd)
 
 	pool := GetModelsPool()
 	nextIdx := -1
 	for offset := 1; offset <= len(pool); offset++ {
 		candidateIdx := (activeModelIndex + offset) % len(pool)
 		cand := pool[candidateIdx]
-		if until, ok := rateLimitedModels[cand]; !ok || now.After(until) {
+		if until, ok := unavailableModels[cand]; !ok || now.After(until) {
 			nextIdx = candidateIdx
 			break
 		}
@@ -169,20 +171,30 @@ func MarkModelRateLimited(model string, cooldown ...time.Duration) (string, erro
 		return nextModel, nil
 	}
 
-	aiDisabledUntil = now.Add(cd)
+	aiDisabledUntil = time.Time{}
+	for _, name := range pool {
+		if until, ok := unavailableModels[name]; ok &&
+			(aiDisabledUntil.IsZero() || until.Before(aiDisabledUntil)) {
+			aiDisabledUntil = until
+		}
+	}
 	return "", errors.New(aiDisabledReason)
+}
+
+func MarkModelRateLimited(model string, cooldown ...time.Duration) (string, error) {
+	return MarkModelUnavailable(model, cooldown...)
 }
 
 func ResetRateLimits() {
 	modelMu.Lock()
 	defer modelMu.Unlock()
-	rateLimitedModels = make(map[string]time.Time)
+	unavailableModels = make(map[string]time.Time)
 	aiDisabledUntil = time.Time{}
 	activeModelIndex = 0
 }
 
-func isRateLimitError(statusCode int, body []byte, err error) bool {
-	if statusCode == http.StatusTooManyRequests {
+func isRetryableGeminiError(statusCode int, body []byte, err error) bool {
+	if statusCode == http.StatusTooManyRequests || statusCode == http.StatusServiceUnavailable {
 		return true
 	}
 	text := ""
@@ -199,7 +211,29 @@ func isRateLimitError(statusCode int, body []byte, err error) bool {
 		strings.Contains(text, "rate-limit") ||
 		strings.Contains(text, "ratelimit") ||
 		strings.Contains(text, "http 429") ||
-		strings.Contains(text, "status 429")
+		strings.Contains(text, "status 429") ||
+		strings.Contains(text, "http 503") ||
+		strings.Contains(text, "status 503") ||
+		strings.Contains(text, "service unavailable")
+}
+
+func geminiRetryCooldown(statusCode int, retryAfter string) time.Duration {
+	fallback := DefaultUnavailableCooldown
+	if statusCode == http.StatusTooManyRequests {
+		fallback = DefaultRateLimitCooldown
+	}
+
+	retryAfter = strings.TrimSpace(retryAfter)
+	if seconds, err := strconv.ParseInt(retryAfter, 10, 64); err == nil && seconds > 0 &&
+		seconds <= int64((time.Duration(1<<63-1))/time.Second) {
+		return time.Duration(seconds) * time.Second
+	}
+	if retryAt, err := http.ParseTime(retryAfter); err == nil {
+		if cooldown := time.Until(retryAt); cooldown > 0 {
+			return cooldown
+		}
+	}
+	return fallback
 }
 
 func formatErrorMessage(statusCode int, body []byte) string {
@@ -371,12 +405,12 @@ Do not invent components, credentials, external dependencies, or destructive act
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
-			if isRateLimitError(0, nil, err) {
-				nextModel, rotErr := MarkModelRateLimited(model)
+			if isRetryableGeminiError(0, nil, err) {
+				nextModel, rotErr := MarkModelUnavailable(model)
 				if rotErr != nil {
 					return OutagePlan{}, rotErr
 				}
-				log.Printf("Gemini model %s rate-limited; automatically switching to %s", model, nextModel)
+				log.Printf("Gemini model %s temporarily unavailable; automatically switching to %s", model, nextModel)
 				continue
 			}
 			return OutagePlan{}, redactGeminiError(err)
@@ -385,12 +419,12 @@ Do not invent components, credentials, external dependencies, or destructive act
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 			resp.Body.Close()
-			if isRateLimitError(resp.StatusCode, rawBody, nil) {
-				nextModel, rotErr := MarkModelRateLimited(model)
+			if isRetryableGeminiError(resp.StatusCode, rawBody, nil) {
+				nextModel, rotErr := MarkModelUnavailable(model, geminiRetryCooldown(resp.StatusCode, resp.Header.Get("Retry-After")))
 				if rotErr != nil {
 					return OutagePlan{}, rotErr
 				}
-				log.Printf("Gemini model %s rate-limited (HTTP %d); automatically switching to %s", model, resp.StatusCode, nextModel)
+				log.Printf("Gemini model %s temporarily unavailable (HTTP %d); automatically switching to %s", model, resp.StatusCode, nextModel)
 				continue
 			}
 			return OutagePlan{}, fmt.Errorf("Gemini outage generation returned HTTP %d: %s", resp.StatusCode, formatErrorMessage(resp.StatusCode, rawBody))
@@ -538,8 +572,7 @@ func fallbackDiagnosis(telemetry string) Diagnosis {
 func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(string)) Diagnosis {
 	if disabled, reason := IsAIDisabled(); disabled {
 		diag := fallbackDiagnosis(telemetry)
-		diag.Reasoning = reason
-		diag.Provider = "gemini-error"
+		diag.Reasoning = reason + "; using deterministic fallback analysis"
 		return diag
 	}
 	apiKey := geminiAPIKey()
@@ -573,15 +606,14 @@ func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(s
 
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
-			if isRateLimitError(0, nil, err) {
-				nextModel, rotErr := MarkModelRateLimited(model)
+			if isRetryableGeminiError(0, nil, err) {
+				nextModel, rotErr := MarkModelUnavailable(model)
 				if rotErr != nil {
 					diag := fallbackDiagnosis(telemetry)
-					diag.Reasoning = aiDisabledReason
-					diag.Provider = "gemini-error"
+					diag.Reasoning = aiDisabledReason + "; using deterministic fallback analysis"
 					return diag
 				}
-				log.Printf("Gemini model %s rate-limited; automatically switching to %s", model, nextModel)
+				log.Printf("Gemini model %s temporarily unavailable; automatically switching to %s", model, nextModel)
 				continue
 			}
 			safeErr := redactGeminiError(err)
@@ -591,15 +623,14 @@ func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(s
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 			resp.Body.Close()
-			if isRateLimitError(resp.StatusCode, rawBody, nil) {
-				nextModel, rotErr := MarkModelRateLimited(model)
+			if isRetryableGeminiError(resp.StatusCode, rawBody, nil) {
+				nextModel, rotErr := MarkModelUnavailable(model, geminiRetryCooldown(resp.StatusCode, resp.Header.Get("Retry-After")))
 				if rotErr != nil {
 					diag := fallbackDiagnosis(telemetry)
-					diag.Reasoning = aiDisabledReason
-					diag.Provider = "gemini-error"
+					diag.Reasoning = aiDisabledReason + "; using deterministic fallback analysis"
 					return diag
 				}
-				log.Printf("Gemini model %s rate-limited (HTTP %d); automatically switching to %s", model, resp.StatusCode, nextModel)
+				log.Printf("Gemini model %s temporarily unavailable (HTTP %d); automatically switching to %s", model, resp.StatusCode, nextModel)
 				continue
 			}
 			return Diagnosis{RootCause: "Gemini API returned an error", Action: "none", Reasoning: fmt.Sprintf("HTTP %d: %s", resp.StatusCode, formatErrorMessage(resp.StatusCode, rawBody)), Provider: "gemini-error"}
@@ -701,7 +732,6 @@ func AnalyzeIncident(ctx context.Context, telemetry string, onThinking ...func(s
 	}
 
 	diag := fallbackDiagnosis(telemetry)
-	diag.Reasoning = aiDisabledReason
-	diag.Provider = "gemini-error"
+	diag.Reasoning = aiDisabledReason + "; using deterministic fallback analysis"
 	return diag
 }
