@@ -177,6 +177,7 @@ sequenceDiagram
 - Rolling replacement waits for a ready pod before an incident is marked recovered.
 - Incident history is local node/container storage in this portfolio topology; production use should replace it with durable object storage or SQLite.
 - Production monitoring is out of scope for this demo. The repository does not claim Prometheus/Datadog/Mimir collection or real on-call alerting.
+- The lightweight Docker Compose runtime uses `docker-compose.yml` and does not require k3s. It monitors the NovaStore HTTP health endpoint and relies on Compose's `restart: always` policy for process recovery; OpsPilot does not mount or access the Docker socket.
 ### Security
 - The OpsPilot container runs as `nonroot` (UID 65532) on a distroless image.
 - Pod security is restricted with dropped capabilities (`drop: ["ALL"]`), `allowPrivilegeEscalation: false`, and `readOnlyRootFilesystem: true`.
@@ -196,26 +197,26 @@ sequenceDiagram
 - Server-Sent Events (`/api/events`) refresh pod state and incident activity every 1.5 s.
 - The UI distinguishes live pod state from the deliberately injected drill state and shows a topology visualization.
 - NovaStore is shown through a reverse-proxy and iframe (`/store/*`, `/api/store-preview`).
-- The incident panel exposes root-cause text, provider mode, timeline, runbooks, pod logs, and Kubernetes events.
+- The incident panel exposes root-cause text, provider mode, timeline, and runbooks; pod logs and Kubernetes events are shown only in Kubernetes mode.
 - Build information (commit, build time, uptime) is exposed via `/api/build` and displayed in the UI.
 - Toast notifications and an AI agent triage timeline surface remediation outcomes.
 ## Explicit demo behavior
-- `/api/chaos` is a controlled fault-injection endpoint. It sends `/crash` to selected NovaStore pods to stop a real process; it does not generate fake pod inventory.
+- `/api/chaos` is a controlled fault-injection endpoint. It sends `/crash` to the live NovaStore process; runtime inventory comes from Kubernetes when in-cluster, or from the configured store health endpoint in Docker Compose mode.
 - With `?ai=1`, Gemini generates the outage scenario (severity, scenario, target, reason). Generation failures are labeled, no pod is changed, and manual outages remain available.
-- A pod process exit, Kubernetes pod state, replacement readiness, and the storefront health API are all real observations.
+- Kubernetes mode uses live pod state and replacement readiness. Docker Compose mode reports live store health and verifies both store health endpoints after Compose restarts the crashed process.
 - When `GEMINI_API_KEY` is absent, OpsPilot uses a clearly labeled deterministic fallback. This is intentional demo behavior, not a live Gemini call.
-- With a valid key, Gemini receives pod logs, Kubernetes events, and retrieved runbook text and must return JSON. Invalid JSON or API errors become blocked `none` diagnoses or explicit error diagnoses.
-- `scale_up` is implemented through the Kubernetes Deployments API. It is bounded (2–10 replicas) and limited to the `demo-store` workload.
+- With a valid key, Kubernetes mode supplies pod logs and events; Docker Compose mode does not expose Docker logs or events to OpsPilot. Both modes include retrieved runbook context and require structured JSON. Invalid JSON or API errors become blocked `none` diagnoses or explicit error diagnoses.
+- `scale_up` is available only in Kubernetes mode, bounded (2–10 replicas) and limited to `demo-store`. Docker Compose mode does not access the Docker Engine API or scale containers.
 - Multiple outages can run concurrently; a mutex guards outage injection with toast feedback.
-- Pod log collection is an on-demand snapshot using `pods/log`; it is not a distributed log platform or log retention system.
+- Kubernetes pod log collection is an on-demand snapshot using `pods/log`; Docker Compose log access remains with the operator and is not exposed to OpsPilot.
 - Runbook history is a small persistent incident JSON store plus lexical runbook retrieval. This is not a vector database or external RAG service.
-- An incident is recovered only after replacement readiness is verified via live Kubernetes readiness and NovaStore health.
+- Recovery is reported only after the active runtime's health checks pass: replacement pod readiness in Kubernetes or both NovaStore health endpoints in Docker Compose.
 ## API surfaces
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/health` | Health check |
 | `GET` | `/api/build` | Build commit, build time, uptime seconds |
-| `GET` | `/api/pods` | Live pod inventory (`Cache-Control: no-store`) |
+| `GET` | `/api/pods` | Runtime-aware workload inventory/health (`Cache-Control: no-store`) |
 | `GET` | `/api/incidents` | Incident history and totals |
 | `GET` | `/api/events` | Live pods, incidents, stats, and AI state through SSE (1.5 s) |
 | `POST` | `/api/chaos?severity=minor\|moderate\|major\|critical\|catastrophic\|random&ai=1` | Inject a controlled NovaStore process crash; optional AI-generated scenario |
@@ -237,6 +238,16 @@ go run ./cmd/server
 ```
 Never commit API keys. Rotate a key immediately if it has already been exposed.
 ## Local and cluster commands
+Run the lightweight Docker Compose dashboard and storefront without k3s:
+```bash
+docker compose up -d --build
+docker compose logs -f opspilot demo-store
+```
+The Compose runtime monitors the store's HTTP health endpoints and uses
+`restart: always` for a crashed store process. OpsPilot does not mount
+`/var/run/docker.sock`; Docker Engine logs and replica scaling remain operator
+tasks.
+
 Run the storefront independently:
 ```bash
 cd demo-projects/fieldworks-store

@@ -279,7 +279,7 @@ func loadIncidentHistory(path string) {
 	incidentsMu.Unlock()
 }
 
-func reconcileRecoveredIncidents(pods []k8s.PodStatus) bool {
+func reconcileRecoveredIncidents(pods []k8s.PodStatus, minimumReadyStoreCopies int) bool {
 	readyStorePods := 0
 	for _, pod := range pods {
 		if strings.HasPrefix(pod.Name, "demo-store") && pod.Ready {
@@ -320,7 +320,7 @@ func reconcileRecoveredIncidents(pods []k8s.PodStatus) bool {
 			continue
 		}
 		prefix := podComponentPrefix(incident.TargetPod)
-		if prefix == "demo-store" && readyStorePods < 2 {
+		if prefix == "demo-store" && readyStorePods < minimumReadyStoreCopies {
 			continue
 		}
 		targetPresent := false
@@ -403,12 +403,53 @@ func storeBaseURL() string {
 	return "http://demo-store-svc"
 }
 
+func storeHealthy(ctx context.Context) bool {
+	client := &http.Client{Timeout: 750 * time.Millisecond}
+	for _, path := range []string{"/api/status", "/api/products"} {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, storeBaseURL()+path, nil)
+		if err != nil {
+			return false
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			return false
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+			return false
+		}
+	}
+	return true
+}
+
+func waitForStoreRecovery(ctx context.Context) bool {
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if storeHealthy(ctx) {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-ticker.C:
+		}
+	}
+}
+
 func main() {
 	loadIncidentHistory("./data/incidents.json")
-	k8sClient, err := k8s.NewInCluster()
-	if err != nil {
-		log.Printf("warning: k8s in-cluster config unavailable (%v); running in standalone demo mode", err)
-		k8sClient = k8s.NewStandalone()
+	var k8sClient *k8s.Client
+	if os.Getenv("RUNTIME_MODE") == "docker-compose" {
+		k8sClient = k8s.NewDockerCompose(storeBaseURL())
+		log.Printf("using Docker Compose service health and restart policy; Docker Engine access is not enabled")
+	} else {
+		var err error
+		k8sClient, err = k8s.NewInCluster()
+		if err != nil {
+			log.Printf("warning: k8s in-cluster config unavailable (%v); monitoring the configured store URL", err)
+			k8sClient = k8s.NewDockerCompose(storeBaseURL())
+		}
 	}
 
 	mux := http.NewServeMux()
@@ -493,7 +534,7 @@ func main() {
 	})
 	mux.HandleFunc("/api/incidents", func(w http.ResponseWriter, r *http.Request) {
 		pods, _ := k8sClient.ListPods(r.Context(), "default")
-		if reconcileRecoveredIncidents(pods) {
+		if reconcileRecoveredIncidents(pods, k8sClient.MinimumReadyStoreCopies()) {
 			if err := saveIncidentHistory("./data/incidents.json"); err != nil {
 				log.Printf("could not persist reconciled incident history: %v", err)
 			}
@@ -514,7 +555,9 @@ func main() {
 			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"pods": pods, "server_ts": time.Now().Format("15:04:05")})
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"pods": pods, "runtime": k8sClient.RuntimeName(), "server_ts": time.Now().Format("15:04:05"),
+		})
 	})
 
 	storeURL, _ := url.Parse(storeBaseURL() + "/")
@@ -535,7 +578,7 @@ func main() {
 		resp, err := client.Get(storeBaseURL() + "/")
 		if err != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(`<div style="font-family:system-ui;background:#450a0a;color:#fecaca;padding:16px;border-radius:8px;border:1px solid #991b1b;"><strong>🚨 503 SERVICE UNAVAILABLE:</strong> NovaStore container crashed! Waiting for Kubernetes + guarded OpsPilot recovery...</div>`))
+			_, _ = w.Write([]byte(`<div style="font-family:system-ui;background:#450a0a;color:#fecaca;padding:16px;border-radius:8px;border:1px solid #991b1b;"><strong>503 SERVICE UNAVAILABLE:</strong> NovaStore is unavailable while its configured runtime recovers the service.</div>`))
 			return
 		}
 		defer resp.Body.Close()
@@ -591,7 +634,7 @@ func main() {
 
 		sendSnapshot := func() {
 			pods, _ := k8sClient.ListPods(r.Context(), "default")
-			if reconcileRecoveredIncidents(pods) {
+			if reconcileRecoveredIncidents(pods, k8sClient.MinimumReadyStoreCopies()) {
 				if err := saveIncidentHistory("./data/incidents.json"); err != nil {
 					log.Printf("could not persist reconciled incident history: %v", err)
 				}
@@ -607,6 +650,7 @@ func main() {
 			aiDisabled, aiReason := ai.IsAIDisabled()
 			payload, _ := json.Marshal(map[string]any{
 				"pods":          pods,
+				"runtime":       k8sClient.RuntimeName(),
 				"incidents":     incCopy,
 				"stats":         statsCopy,
 				"server_ts":     time.Now().Format("15:04:05"),
@@ -730,7 +774,9 @@ func main() {
 		if requested == "random" || requested == "" {
 			var componentPods []string
 			for _, p := range pods {
-				if p.Phase == "Running" && podComponentName(p.Name) != "Workload" {
+				if p.Phase == "Running" &&
+					(k8sClient.IsDockerCompose() && strings.HasPrefix(p.Name, "demo-store") ||
+						!k8sClient.IsDockerCompose() && podComponentName(p.Name) != "Workload") {
 					componentPods = append(componentPods, p.Name)
 				}
 			}
@@ -744,11 +790,15 @@ func main() {
 		}
 
 		incID := fmt.Sprintf("INC-%06d", time.Now().UnixNano()%1000000)
+		targetName := k8s.HumanPodName(target)
+		if k8sClient.IsDockerCompose() && target != "" {
+			targetName = "NovaStore"
+		}
 		inc := Incident{
 			ID:         incID,
 			Timestamp:  time.Now().Format("15:04:05"),
 			TargetPod:  target,
-			TargetName: k8s.HumanPodName(target),
+			TargetName: targetName,
 			Severity:   scenario.Severity,
 			Scenario:   scenario.Name,
 			Status:     "Outage active",
@@ -771,9 +821,14 @@ func main() {
 
 		// 1. Actually crash the live NovaStore container via HTTP /crash
 		client := &http.Client{Timeout: 2 * time.Second}
+		faultInjected := false
 		for i := 0; i < len(targets); i++ {
 			if strings.HasPrefix(targets[i], "demo-store") {
-				_, _ = client.Post(storeBaseURL()+"/crash", "text/plain", nil)
+				resp, err := client.Post(storeBaseURL()+"/crash", "text/plain", nil)
+				if err == nil {
+					faultInjected = faultInjected || resp.StatusCode == http.StatusServiceUnavailable
+					_ = resp.Body.Close()
+				}
 			}
 		}
 		time.Sleep(350 * time.Millisecond)
@@ -781,37 +836,50 @@ func main() {
 		incidentsMu.Lock()
 		for i := range incidents {
 			if incidents[i].ID == incID {
-				incidents[i].Timeline = append(incidents[i].Timeline,
-					"Container exited with code 1",
-					"Collecting pod telemetry and service impact",
-				)
+				if faultInjected {
+					incidents[i].Timeline = append(incidents[i].Timeline,
+						"Container exited with code 1",
+						"Collecting workload telemetry and service impact",
+					)
+				} else {
+					incidents[i].Timeline = append(incidents[i].Timeline,
+						"Outage signal was not accepted by the NovaStore service",
+					)
+				}
 				incidents[i].Status = "Gemini triaging"
 			}
 		}
 		incidentsMu.Unlock()
 		publishTelemetry()
 
-		// 2. Run AI Agent diagnosis & recycle crashed pod so fresh container spawns immediately
+		// 2. Run AI diagnosis and collect runtime-specific evidence.
 		podLogs := ""
 		var events []k8s.EventStatus
-		if target != "" {
+		if target != "" && !k8sClient.IsDockerCompose() {
 			podLogs, _ = k8sClient.GetPodLogs(ctx, "default", target, 100)
 			events, _ = k8sClient.ListEvents(ctx, "default", target)
 		}
 		incidentsMu.Lock()
 		for i := range incidents {
 			if incidents[i].ID == incID {
-				incidents[i].Timeline = append(incidents[i].Timeline,
-					fmt.Sprintf("Observer AI read %s logs and %d Kubernetes event(s)", podComponentName(target), len(events)),
-					"Observer AI correlated telemetry with matched runbooks",
-				)
+				if k8sClient.IsDockerCompose() {
+					incidents[i].Timeline = append(incidents[i].Timeline,
+						"Observer AI checked Docker Compose service health",
+						"Observer AI correlated the fault with the configured container restart policy",
+					)
+				} else {
+					incidents[i].Timeline = append(incidents[i].Timeline,
+						fmt.Sprintf("Observer AI read %s logs and %d Kubernetes event(s)", podComponentName(target), len(events)),
+						"Observer AI correlated telemetry with matched runbooks",
+					)
+				}
 			}
 		}
 		incidentsMu.Unlock()
 		publishTelemetry()
 		runbooks := ai.RetrieveRunbooks(scenario.Name+" "+podLogs+" "+fmt.Sprint(events), 3)
 		telemetry := fmt.Sprintf(
-			"%s incident: %s; %d NovaStore copy/copies exited with code 1 while serving live checkout traffic.\nPod logs:\n%s\nKubernetes events:\n%v\nRetrieved runbooks:\n%v",
+			"%s incident: %s; %d NovaStore container(s) exited with code 1 while serving live checkout traffic.\nContainer logs:\n%s\nRuntime events:\n%v\nRetrieved runbooks:\n%v",
 			scenario.Severity, scenario.Name, len(targets), podLogs, events, runbooks,
 		)
 		diag := ai.AnalyzeIncident(ctx, telemetry, func(thinking string) {
@@ -847,7 +915,23 @@ func main() {
 		time.Sleep(450 * time.Millisecond)
 
 		healed := false
-		if diag.Action == "restart_pod" && target != "" {
+		if k8sClient.IsDockerCompose() {
+			incidentsMu.Lock()
+			for i := range incidents {
+				if incidents[i].ID == incID {
+					incidents[i].Timeline = append(incidents[i].Timeline,
+						"Docker Compose restart policy handles the crashed store container",
+					)
+					if diag.Action == "scale_up" {
+						incidents[i].Timeline = append(incidents[i].Timeline,
+							"Replica scaling is unavailable without Docker Engine access",
+						)
+					}
+				}
+			}
+			incidentsMu.Unlock()
+			healed = faultInjected && waitForStoreRecovery(ctx)
+		} else if diag.Action == "restart_pod" && target != "" {
 			incidentsMu.Lock()
 			for i := range incidents {
 				if incidents[i].ID == incID {
@@ -867,7 +951,7 @@ func main() {
 			healed = deletedAny
 		}
 
-		if healed {
+		if healed && !k8sClient.IsDockerCompose() {
 			replacementReady := false
 			prefix := podComponentPrefix(target)
 			for i := 0; i < 20; i++ {
@@ -897,7 +981,7 @@ func main() {
 			if !replacementReady {
 				healed = false
 			}
-		} else if diag.Action == "scale_up" {
+		} else if !k8sClient.IsDockerCompose() && diag.Action == "scale_up" {
 			incidentsMu.Lock()
 			for i := range incidents {
 				if incidents[i].ID == incID {
@@ -962,10 +1046,17 @@ func main() {
 		inc.MTTRMs = time.Since(start).Milliseconds()
 		if healed {
 			inc.Status = "Recovered"
-			inc.Timeline = append(inc.Timeline,
-				"Remediation completed",
-				"Kubernetes replacement pod verified ready",
-			)
+			if k8sClient.IsDockerCompose() {
+				inc.Timeline = append(inc.Timeline,
+					"Docker Compose restarted the store container",
+					"NovaStore health endpoint verified healthy",
+				)
+			} else {
+				inc.Timeline = append(inc.Timeline,
+					"Remediation completed",
+					"Kubernetes replacement pod verified ready",
+				)
+			}
 		} else {
 			inc.Status = "Remediation blocked"
 			inc.Timeline = append(inc.Timeline,

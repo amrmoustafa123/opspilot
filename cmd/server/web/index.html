@@ -3356,7 +3356,7 @@
           <div>
             <div class="panel" id="workloads">
               <div class="panelhead">
-                <h2>Kubernetes workloads</h2>
+                <h2 id="workloads-title">Workloads</h2>
                 <div class="panelhead-actions"><span id="last-update">Last update —</span><button
                     class="fullscreen-button" id="topology-fullscreen" type="button"
                     onclick="toggleTopologyFullscreen()" aria-label="Expand architecture graph"
@@ -3409,7 +3409,7 @@
                         plane</small></span><span class="node-status"></span></div>
                 </div>
                 <div class="topology-column middle store-column" id="store-topology">
-                  <div class="route-label">Load-balanced service · loading pods</div>
+                  <div class="route-label">Store workload · loading health</div>
                 </div>
                 <div class="topology-column client-column">
                   <div class="topology-node customer good" id="node-user"><span class="node-icon"
@@ -3421,7 +3421,7 @@
                 </div>
               </div>
               <div class="service-map" aria-label="NovaStore system components">
-                <div class="service-map-title"><span>System design</span><span>Live pods</span></div>
+                <div class="service-map-title"><span>System design</span><span id="runtime-inventory-label">Live workloads</span></div>
                 <div class="service-tree" id="service-tree">
                   <div class="service-node" data-component="reverse-proxy"><span>Reverse proxy</span><span></span></div>
                   <div class="service-node" data-component="frontend"><span>Frontend</span><span></span></div>
@@ -3436,9 +3436,9 @@
               <table class="table">
                 <thead>
                   <tr>
-                    <th>Running copy</th>
+                    <th id="workload-name-heading">Running copy</th>
                     <th>Status</th>
-                    <th>Restarts</th>
+                    <th id="restarts-heading">Restarts</th>
                     <th>System</th>
                   </tr>
                 </thead>
@@ -3687,10 +3687,32 @@
       state.textContent = healthy ? 'Healthy' : 'Unavailable';
       state.classList.toggle('unavailable', !healthy);
     }
+    let activeRuntime = 'Kubernetes';
+    function renderRuntime(runtime) {
+      if (runtime !== 'Docker Compose' && runtime !== 'Kubernetes') return;
+      activeRuntime = runtime;
+      const dockerCompose = runtime === 'Docker Compose';
+      document.getElementById('workloads-title').textContent =
+        dockerCompose ? 'Docker Compose services' : 'Kubernetes workloads';
+      document.getElementById('runtime-inventory-label').textContent =
+        dockerCompose ? 'Health checks' : 'Live pods';
+      document.getElementById('workload-name-heading').textContent =
+        dockerCompose ? 'Compose service' : 'Running copy';
+      document.getElementById('restarts-heading').textContent =
+        dockerCompose ? 'Restart count' : 'Restarts';
+      document.querySelector('.route-label').textContent =
+        dockerCompose ? 'Docker Compose service · checking health' : 'Load-balanced service · loading pods';
+      document.querySelector('.metrics .metric:nth-child(2) small').textContent =
+        dockerCompose ? 'Container restarts' : 'Process restarts';
+      document.querySelector('.metrics .metric:nth-child(2) span').textContent =
+        dockerCompose ? 'not exposed' : 'total';
+    }
+
     function renderPods(pods) {
       const list = Array.isArray(pods) ? pods : [];
       const running = list.filter(p => p.phase === 'Running').length;
       const restarts = list.reduce((n, p) => n + (Number(p.restarts) || 0), 0);
+      const restartsKnown = list.every(p => p.restarts_known !== false);
       const storePods = list.filter(p => p.name && p.name.startsWith('demo-store'));
       const runningStorePods = storePods.filter(p => p.ready).length;
       storePodCount = storePods.length;
@@ -3699,17 +3721,23 @@
       document.getElementById('metric-pods').textContent = (appHealthy ? runningStorePods : 0) + ' / ' + storePods.length;
       document.getElementById('metric-pods-detail').textContent =
         storePods.length > 0 && appHealthy && runningStorePods === storePods.length ? 'healthy' : 'degraded';
-      document.getElementById('metric-restarts').textContent = restarts;
+      document.getElementById('metric-restarts').textContent = restartsKnown ? restarts : '—';
       const el = document.getElementById('pod-table');
       el.innerHTML = storePods.length ? storePods.map(p => {
         const cls = p.ready ? 'running' : p.phase === 'Pending' ? 'pending' : 'failed';
         const friendly = p.display_name || p.name;
         const state = p.ready ? 'Healthy' : p.phase === 'Running' ? 'Starting' : p.phase || 'Status unavailable';
         const readiness = Number.isInteger(p.ready_containers) && Number.isInteger(p.total_containers) && p.total_containers > 0 ? ` · ${p.ready_containers}/${p.total_containers} ready` : '';
-        return `<tr><td><strong>${esc(friendly)}</strong></td><td><span class="badge ${cls}"><i></i>${esc(state)}${esc(readiness)}</span></td><td>${esc(p.restarts)}</td><td>${esc(podType(p.name) === 'nova-store' ? 'NovaStore shop' : podType(p.name) === 'control-plane' ? 'OpsPilot control plane' : 'System')}</td></tr>`;
+        return `<tr><td><strong>${esc(friendly)}</strong></td><td><span class="badge ${cls}"><i></i>${esc(state)}${esc(readiness)}</span></td><td>${p.restarts_known === false ? '—' : esc(p.restarts)}</td><td>${esc(podType(p.name) === 'nova-store' ? 'NovaStore shop' : podType(p.name) === 'control-plane' ? 'OpsPilot control plane' : 'System')}</td></tr>`;
       }).join('') : '<tr><td colspan="4" style="color:#667480">No workloads observed</td></tr>';
       const controlPods = list.filter(p => p.name && p.name.startsWith('opspilot'));
-      setNodeHealth('node-control', controlPods.some(p => p.ready), 'GO', 'OpsPilot', 'Go control plane');
+      setNodeHealth(
+        'node-control',
+        activeRuntime === 'Docker Compose' || controlPods.some(p => p.ready),
+        'GO',
+        'OpsPilot',
+        'Go control plane'
+      );
       const componentPrefixes = {
         'reverse-proxy': 'reverse-proxy',
         frontend: 'frontend',
@@ -3740,11 +3768,12 @@
         routeLabel.className = 'route-label';
         storeTopology.prepend(routeLabel);
       }
+      const storeServiceLabel = activeRuntime === 'Docker Compose' ? 'Docker Compose service' : 'Load-balanced service';
       routeLabel.textContent = storePods.length
         ? (storeEndpointHealthy === false
-          ? 'Load-balanced service · application unavailable'
-          : `Load-balanced service · ${runningStorePods}/${storePods.length} ready`)
-        : 'Load-balanced service · no store pods';
+          ? `${storeServiceLabel} · application unavailable`
+          : `${storeServiceLabel} · ${runningStorePods}/${storePods.length} ready`)
+        : (activeRuntime === 'Docker Compose' ? 'Docker Compose service · unavailable' : 'Load-balanced service · no store pods');
 
       const presentNames = new Set(storePods.map(pod => pod.name));
       storeTopology.querySelectorAll('[data-pod-name]').forEach(node => {
@@ -3935,7 +3964,7 @@
         const scenarioName = String(i.scenario || 'NovaStore outage');
         const rawCause = String(d.root_cause || d.what_broke || '');
         const cause = String(d.what_broke || rawCause ||
-          (`The "${scenarioName}" event is under investigation; pod telemetry and Kubernetes events are being correlated before a guarded recovery is selected.`));
+          `The "${scenarioName}" event is under investigation; runtime health and incident evidence are being correlated before a recovery is selected.`);
         const recovered = Boolean(i.auto_healed) || /^recovered$/i.test(state);
         const investigating = /^(triage in progress|outage active|gemini triaging|recovery in progress)$/i.test(state);
         const activeState = state.toLowerCase();
@@ -3945,13 +3974,15 @@
         const broke = String(d.what_broke || cause);
         let fix = String(d.fix_taken || '');
         if (!fix && recovered) {
-          fix = d.action === 'scale_up'
-            ? `OpsPilot added NovaStore capacity for "${scenarioName}", and Kubernetes verified enough healthy replicas before restoring checkout traffic.`
-            : `OpsPilot recycled ${target} for "${scenarioName}", and Kubernetes replaced it with a verified healthy NovaStore copy.`;
+          fix = activeRuntime === 'Docker Compose'
+            ? `Docker Compose restarted the NovaStore container after "${scenarioName}", and the store health endpoint verified recovery.`
+            : d.action === 'scale_up'
+              ? `OpsPilot added NovaStore capacity for "${scenarioName}", and Kubernetes verified enough healthy replicas before restoring checkout traffic.`
+              : `OpsPilot recycled ${target} for "${scenarioName}", and Kubernetes replaced it with a verified healthy NovaStore copy.`;
         }
         if (!recovered && !fix) {
           fix = investigating
-            ? `The guarded recovery for "${scenarioName}" is still in progress; Kubernetes has not yet verified a healthy replacement for ${target}.`
+            ? `The recovery for "${scenarioName}" is still in progress; the runtime has not yet verified a healthy replacement for ${target}.`
             : 'A guarded recovery could not verify a healthy replacement, so NovaStore remains under remediation review.';
         }
         const provider = d.provider ? String(d.provider) : '';
@@ -4245,6 +4276,7 @@
       es.onmessage = e => {
         try {
           const d = JSON.parse(e.data);
+          renderRuntime(d.runtime);
           renderPods(d.pods);
           renderIncidents(d.incidents, d.stats);
           if (typeof d.ai_disabled !== 'undefined') {
@@ -4261,6 +4293,7 @@
         if (!response.ok) return;
         const data = await response.json();
         if (Array.isArray(data.pods)) {
+          renderRuntime(data.runtime);
           renderPods(data.pods);
           document.getElementById('last-update').textContent = 'Last update ' + new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date());
         }

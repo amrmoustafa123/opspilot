@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"opspilot/internal/ai"
 	"opspilot/internal/k8s"
@@ -86,7 +88,7 @@ func TestReconcileRecoveredIncidents(t *testing.T) {
 		{Name: "demo-store-new-b", Ready: true},
 		{Name: "opspilot-control", Ready: true},
 	}
-	if !reconcileRecoveredIncidents(pods) {
+	if !reconcileRecoveredIncidents(pods, 2) {
 		t.Fatal("healthy store replicas should reconcile blocked incident")
 	}
 
@@ -114,7 +116,7 @@ func TestReconcileRecoveredIncidentsDoesNotRecoverGenerationFailure(t *testing.T
 		{Name: "demo-store-new-a", Ready: true},
 		{Name: "demo-store-new-b", Ready: true},
 	}
-	reconciled := reconcileRecoveredIncidents(pods)
+	reconciled := reconcileRecoveredIncidents(pods, 2)
 	if !reconciled {
 		t.Fatal("incorrectly resolved generation failure should be normalized")
 	}
@@ -126,6 +128,56 @@ func TestReconcileRecoveredIncidentsDoesNotRecoverGenerationFailure(t *testing.T
 	}
 	if resolvedIncidents != 0 {
 		t.Fatalf("resolvedIncidents = %d, want 0", resolvedIncidents)
+	}
+}
+
+func TestReconcileDockerComposeRecoveryWithOneHealthyStore(t *testing.T) {
+	incidentsMu.Lock()
+	incidents = []Incident{{ID: "INC-DOCKER", TargetPod: "demo-store-docker", Status: "Remediation blocked"}}
+	resolvedIncidents = 0
+	incidentsMu.Unlock()
+
+	if !reconcileRecoveredIncidents([]k8s.PodStatus{{Name: "demo-store-docker", Ready: true}}, 1) {
+		t.Fatal("one healthy Docker Compose store should reconcile the incident")
+	}
+
+	incidentsMu.RLock()
+	defer incidentsMu.RUnlock()
+	if !incidents[0].AutoHealed || incidents[0].Status != "Recovered" {
+		t.Fatalf("reconciled incident = %+v", incidents[0])
+	}
+}
+
+func TestWaitForStoreRecoveryChecksBothHealthEndpoints(t *testing.T) {
+	requests := map[string]int{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests[r.URL.Path]++
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	t.Setenv("STORE_URL", server.URL)
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if !waitForStoreRecovery(ctx) {
+		t.Fatal("healthy store endpoints were not accepted")
+	}
+	if requests["/api/status"] != 1 || requests["/api/products"] != 1 {
+		t.Fatalf("health requests = %v, want status and products once each", requests)
+	}
+}
+
+func TestWaitForStoreRecoveryRejectsUnavailableStore(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	t.Setenv("STORE_URL", server.URL)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if waitForStoreRecovery(ctx) {
+		t.Fatal("unavailable store must not be reported as recovered")
 	}
 }
 
