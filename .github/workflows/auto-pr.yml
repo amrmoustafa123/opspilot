@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Create a pull request if one does not already exist
         env:
           GH_TOKEN: ${{ secrets.PR_CREATION_TOKEN }}
