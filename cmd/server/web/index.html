@@ -1840,6 +1840,12 @@
       min-width: 0
     }
 
+    .service-node.empty {
+      background: transparent;
+      border: 1px dashed #263240;
+      opacity: 0.5;
+    }
+
     .service-node {
       position: relative;
       display: flex;
@@ -2414,7 +2420,13 @@
         gap: 8px
       }
 
-      .service-node {
+      .service-node.empty {
+      background: transparent;
+      border: 1px dashed #263240;
+      opacity: 0.5;
+    }
+
+    .service-node {
         min-height: 32px;
         margin: 0;
         padding: 5px 8px
