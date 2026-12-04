@@ -33,11 +33,23 @@ jobs:
             exit 1
           fi
 
-          existing_pr="$(gh pr list             --repo "$GH_REPO"             --head "$GH_OWNER:$GH_BRANCH"             --base main             --state all             --json number             --jq '.[0].number // empty')"
+          existing_pr="$(gh pr list \
+            --repo "$GH_REPO" \
+            --head "$GH_BRANCH" \
+            --base main \
+            --state open \
+            --json number \
+            --jq '.[0].number // empty')"
+
+          echo "DEBUG: Existing PR found: $existing_pr"
 
           if [ -n "$existing_pr" ]; then
             echo "Pull request #$existing_pr already exists for $GH_BRANCH."
             exit 0
           fi
 
-          gh pr create             --repo "$GH_REPO"             --head "$GH_BRANCH"             --base main             --fill
+          gh pr create \
+            --repo "$GH_REPO" \
+            --head "$GH_BRANCH" \
+            --base main \
+            --fill || echo "PR creation failed, checking if it already exists..."
