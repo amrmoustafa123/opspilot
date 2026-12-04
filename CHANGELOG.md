@@ -3,6 +3,22 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.5.0] - 2026-12-04
+
+### 🚀 Features
+
+- feat(ui): update system design to display 4x4 component grid ([`b311e9d`](https://github.com/amrmoustafa123/opspilot/commit/b311e9d6fc344bcb9363d9d6bf7803595691b379))
+
+### 🐛 Bug Fixes
+
+- fix(deploy): validate deployer RBAC before rollout ([`765e4dc`](https://github.com/amrmoustafa123/opspilot/commit/765e4dc9f329a53b1a2e4afcace699d73e921551))
+- fix(ui): calculate architecture link bounds ([`d1adc23`](https://github.com/amrmoustafa123/opspilot/commit/d1adc23397cb124b310325195105b244499566db))
+- fix(docker): verify Compose store recovery ([`9f9aeed`](https://github.com/amrmoustafa123/opspilot/commit/9f9aeedff12b832d7e2b92a659dc9e919ed0e76a))
+- fix(ai): handle Gemini 429/503 and add recovery demos ([`77dba71`](https://github.com/amrmoustafa123/opspilot/commit/77dba71c9675794cb791e66ea7174932659edb7d))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.4.7] - 2026-12-03
 
 ### 🛠️ Maintenance & Refactoring
