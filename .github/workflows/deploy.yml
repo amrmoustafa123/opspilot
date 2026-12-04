@@ -40,7 +40,7 @@ jobs:
   deploy:
     needs: build-and-push
     if: github.ref == 'refs/heads/main'
-    runs-on: arc-repo-opspilot-deploy
+    runs-on: ubuntu-latest
     environment:
       name: ${{ github.actor == 'amrmoustafa123' && 'production-auto' || 'production' }}
     steps:
