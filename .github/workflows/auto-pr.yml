@@ -18,6 +18,7 @@ jobs:
     if: github.actor == 'amrmoustafa123' && !github.event.deleted
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Create a pull request if one does not already exist
         env:
           GH_TOKEN: ${{ secrets.PR_CREATION_TOKEN }}
