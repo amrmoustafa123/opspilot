@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="OpsPilot logo" width="72" height="72" />
+  <img src="assets/logo.svg" alt="OpsPilot logo" width="256" height="256" />
 </p>
 
 <h1 align="center">OpsPilot</h1>
