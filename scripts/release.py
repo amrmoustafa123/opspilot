@@ -165,11 +165,17 @@ def categorize_commits(commits):
     }
 
 
-def format_commit_item(commit):
-    short_hash = commit["hash"][:7]
-    subj = commit["subject"].strip()
-    url = f"{REPO_URL}/commit/{commit['hash']}"
-    return f"- {subj} ([`{short_hash}`]({url}))"
+def format_grouped_commits(commits):
+    from collections import defaultdict
+    grouped = defaultdict(list)
+    for c in commits:
+        grouped[c["subject"]].append(c["hash"])
+
+    lines = []
+    for subject, hashes in sorted(grouped.items()):
+        hash_links = ", ".join([f"[`{h[:7]}`]({REPO_URL}/commit/{h})" for h in hashes])
+        lines.append(f"- {subject} ({hash_links})")
+    return lines
 
 
 def generate_release_notes(version, date_str, categorized):
@@ -187,20 +193,17 @@ def generate_release_notes(version, date_str, categorized):
 
     if categorized["features"]:
         sections.append("### 🚀 Features\n")
-        for c in categorized["features"]:
-            sections.append(format_commit_item(c))
+        sections.extend(format_grouped_commits(categorized["features"]))
         sections.append("")
 
     if categorized["fixes"]:
         sections.append("### 🐛 Bug Fixes\n")
-        for c in categorized["fixes"]:
-            sections.append(format_commit_item(c))
+        sections.extend(format_grouped_commits(categorized["fixes"]))
         sections.append("")
 
     if categorized["maintenance"]:
         sections.append("### 🛠️ Maintenance & Refactoring\n")
-        for c in categorized["maintenance"]:
-            sections.append(format_commit_item(c))
+        sections.extend(format_grouped_commits(categorized["maintenance"]))
         sections.append("")
 
     return "\n".join(sections).strip() + "\n"
