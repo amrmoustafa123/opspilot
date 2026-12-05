@@ -3,6 +3,19 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.5.1] - 2026-12-05
+
+### 🐛 Bug Fixes
+
+- fix(ci): update runner label from ubuntu-latest-deploy to ubuntu-latest ([`045d8e7`](https://github.com/amrmoustafa123/opspilot/commit/045d8e7a670d5c9c9854ff4f2d727e67162dca83))
+
+### 🛠️ Maintenance & Refactoring
+
+- test(k8s): add unit tests for standalone fallback client ([`cb2d3aa`](https://github.com/amrmoustafa123/opspilot/commit/cb2d3aae79bd874d229ab3b490c2dd44ddae8567))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.5.0] - 2026-12-04
 
 ### 🚀 Features
