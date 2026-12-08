@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.6.2] - 2026-12-08
+
+### 🛠️ Maintenance & Refactoring
+
+- chore: create codeql.yml ([`319bdc8`](https://github.com/amrmoustafa123/opspilot/commit/319bdc8f48c4e604109f9f3c939147b87139d0dd))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.6.1] - 2026-12-08
 
 ### 🛠️ Maintenance & Refactoring
