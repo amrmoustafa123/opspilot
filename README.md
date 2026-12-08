@@ -13,9 +13,25 @@
   <a href="https://opspilot.amr.csproject.org/">Live Console</a> · <a href="https://amr.csproject.org/">Portfolio</a><br/><br/>
   <a href="https://go.dev/"><img src="https://img.shields.io/badge/go-1.27.1-00ADD8?logo=go&logoColor=white" alt="Go" /></a>
   <a href="https://conventionalcommits.org"><img src="https://img.shields.io/badge/Conventional%20Commits-100%25%20compliant-brightgreen.svg" alt="Conventional Commits" /></a>
+  <a href="https://github.com/amrmoustafa123/opspilot/releases/latest">
+       <img src="https://img.shields.io/github/v/release/amrmoustafa123/opspilot?color=blue&label=Latest%20Release" alt="Latest Release">
+   </a>
+  <a href="https://github.com/amrmoustafa123/opspilot/blob/main/LICENSE">
+       <img height="21" src="https://img.shields.io/badge/License-MIT-ffffff?labelColor=d4eaf7&color=2e6cc4" alt="license">
+   </a>
+  <a href="https://github.com/amrmoustafa123/opspilot/actions/workflows/release.yml">
+    <img src="https://github.com/amrmoustafa123/opspilot/actions/workflows/release.yml/badge.svg" alt="Release CI">
+  </a>
+<a href="https://github.com/amrmoustafa123/opspilot/actions/workflows/deploy.yml">
+     <img src="https://github.com/amrmoustafa123/opspilot/actions/workflows/deploy.yml/badge.svg" alt="Deploy CI">
+  </a>
+<a href="https://securityscorecards.dev/viewer/?uri=github.com/amrmoustafa123/opspilot">
+ <img src="https://api.securityscorecards.dev/projects/github.com/amrmoustafa123/opspilot/badge" alt="OpenSSF Scorecard">
+   </a>
+
 </p>
 
-## Live dashboard
+## Demo
 
 <p align="center">
   <img src="assets/demo/opspilot-dashboard.png" alt="OpsPilot Docker Compose reliability console and NovaStore preview" width="100%" />
