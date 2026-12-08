@@ -1,6 +1,6 @@
 version: 1
 test:
-  image: golang:1.27.1
+  image: golang:1.23
   setup: go mod download
   command: go test -v ./...
   timeout: 10m

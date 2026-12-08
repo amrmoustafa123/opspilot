@@ -169,7 +169,7 @@ def format_grouped_commits(commits):
     from collections import defaultdict
     grouped = defaultdict(list)
     for c in commits:
-        grouped[c["subject"]].append(c["hash"])
+        grouped[c["subject"].strip()].append(c["hash"])
 
     lines = []
     for subject, hashes in sorted(grouped.items()):
