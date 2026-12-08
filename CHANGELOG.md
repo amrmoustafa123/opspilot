@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.6.1] - 2026-12-08
+
+### 🛠️ Maintenance & Refactoring
+
+- chore: create scorecard-analysis.yml ([`a3bfccf`](https://github.com/amrmoustafa123/opspilot/commit/a3bfccf9260181ac6a85696beb3c971b0f4f5d4a))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.6.0] - 2026-12-08
 
 ### 🚀 Features
