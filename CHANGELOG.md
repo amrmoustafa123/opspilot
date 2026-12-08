@@ -3,6 +3,19 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.6.0] - 2026-12-08
+
+### 🚀 Features
+
+- feat: Update README.md to add more badges ([`dd040df`](https://github.com/amrmoustafa123/opspilot/commit/dd040df5660d0c64cac4dc989b50cee8dba2f8be))
+
+### 🛠️ Maintenance & Refactoring
+
+- chore: Update README.md ([`e8c6094`](https://github.com/amrmoustafa123/opspilot/commit/e8c6094e8f5e668a4033d1a05c567a7bac56e8d2))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.5.1] - 2026-12-05
 
 ### 🐛 Bug Fixes
