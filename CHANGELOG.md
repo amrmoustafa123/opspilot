@@ -3,6 +3,24 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.6.3] - 2026-12-08
+
+### 🐛 Bug Fixes
+
+- fix(ci): checkout repository before creating PR ([`8044ca0`](https://github.com/amrmoustafa123/opspilot/commit/8044ca0dd41006cd2b66084d5e8173bd51b76c00))
+- fix(ci): fetch full history for PR creation ([`7bf9c67`](https://github.com/amrmoustafa123/opspilot/commit/7bf9c6780d3834924d8a0956ac8118b43b93c666))
+- fix(ci): robust PR existence check ([`26247db`](https://github.com/amrmoustafa123/opspilot/commit/26247db271c5be7b9b8b70c56169614f2907ebf2))
+- fix: Changed to golang:1.23 (latest stable), Fixed indentation so .service-node.empty and .service-node are properly nested inside @media (min-width:761px), Restored .strip() to prevent duplicate release notes entries from inconsistent whitespace ([`bfb9afe`](https://github.com/amrmoustafa123/opspilot/commit/bfb9afec28790f99b68e26db8027894d71a0dd46))
+
+### 🛠️ Maintenance & Refactoring
+
+- chore(ci): restore auto-pr workflow and mergecheck config ([`1a2329a`](https://github.com/amrmoustafa123/opspilot/commit/1a2329a0cc5a6e07c47e56f0780804a31c104fdc))
+- chore: remove auto-pr workflow ([`78781de`](https://github.com/amrmoustafa123/opspilot/commit/78781de2760d5dfdebab1d13d906b2bbe7ea7ada))
+- refactor(ci): group identical commit subjects in release notes ([`bc82a8a`](https://github.com/amrmoustafa123/opspilot/commit/bc82a8a5787fc83101b0b846d386588b71d072e8))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.6.2] - 2026-12-08
 
 ### 🛠️ Maintenance & Refactoring
