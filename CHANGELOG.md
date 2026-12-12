@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.6.4] - 2026-12-12
+
+### 🛠️ Maintenance & Refactoring
+
+- chore(deps): bump github/codeql-action from 3 to 4 ([`a16fb02`](https://github.com/amrmoustafa123/opspilot/commit/a16fb02f8d29e9baf72dc0d984f2b1aace97fb00))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.6.2] - 2026-12-08
 
 ### 🛠️ Maintenance & Refactoring
