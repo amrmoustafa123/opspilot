@@ -29,7 +29,7 @@ jobs:
 
       - name: Validate Commits & Publish Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.SSH_DEPLOY_KEY }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "Running commit validation in dry-run mode for PR..."
