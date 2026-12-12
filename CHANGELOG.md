@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.6.5] - 2026-12-12
+
+### 🛠️ Maintenance & Refactoring
+
+- chore(deps): bump actions/upload-artifact from 4.6.1 to 7.0.2 ([`b63e928`](https://github.com/amrmoustafa123/opspilot/commit/b63e9285abf313b63ca383c2a904ed41177ce6ea))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.6.2] - 2026-12-08
 
 ### 🛠️ Maintenance & Refactoring
