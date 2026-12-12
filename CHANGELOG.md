@@ -3,6 +3,16 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.6.6] - 2026-12-12
+
+### 🛠️ Maintenance & Refactoring
+
+- chore(deps): bump docker/login-action from 3 to 4 ([`386ec23`](https://github.com/amrmoustafa123/opspilot/commit/386ec23a2a9d057695210191bce00acdcf3bb50b))
+- chore(deps): bump ossf/scorecard-action from 2.4.1 to 2.6.0 ([`28f2d52`](https://github.com/amrmoustafa123/opspilot/commit/28f2d520cb8aeb93f149806ebc25df4c2a01bd98))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.6.2] - 2026-12-08
 
 ### 🛠️ Maintenance & Refactoring
