@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.6.7] - 2026-12-12
+
+### 🛠️ Maintenance & Refactoring
+
+- chore(deps): bump docker/build-push-action from 6 to 7 ([`67e91e4`](https://github.com/amrmoustafa123/opspilot/commit/67e91e49e5ad64814fa28a2b49dbd04ca2b925ef))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.6.2] - 2026-12-08
 
 ### 🛠️ Maintenance & Refactoring
