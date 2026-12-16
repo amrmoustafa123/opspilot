@@ -45,7 +45,7 @@ jobs:
       name: ${{ github.actor == 'amrmoustafa123' && 'production-auto' || 'production' }}
     steps:
       - uses: actions/checkout@v7
-      - uses: azure/setup-kubectl@v4
+      - uses: azure/setup-kubectl@v5
         with:
           version: v1.31.4
       - name: Apply manifests and wait for rollout
