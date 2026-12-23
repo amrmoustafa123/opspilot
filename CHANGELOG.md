@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.7.1] - 2026-12-23
+
+### 🛠️ Maintenance & Refactoring
+
+- chore(deps): bump k8s.io/api from 0.37.3 to 0.38.0 ([`beaec83`](https://github.com/amrmoustafa123/opspilot/commit/beaec837410b7d2253f21593f24c54b23e73770f))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.6.2] - 2026-12-08
 
 ### 🛠️ Maintenance & Refactoring
