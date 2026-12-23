@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.7.2] - 2026-12-23
+
+### 🛠️ Maintenance & Refactoring
+
+- chore(deps): bump k8s.io/client-go from 0.37.3 to 0.38.0 ([`0193994`](https://github.com/amrmoustafa123/opspilot/commit/01939949f0b5407e7cb2ff2a98acae8950de90d3))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.6.2] - 2026-12-08
 
 ### 🛠️ Maintenance & Refactoring
