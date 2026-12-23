@@ -3,6 +3,19 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.7.0] - 2026-12-23
+
+### 🚀 Features
+
+- feat: use key for update release.yml ([`9efb368`](https://github.com/amrmoustafa123/opspilot/commit/9efb3689a082dc41d3772834211698a678a213d5))
+
+### 🛠️ Maintenance & Refactoring
+
+- chore(deps): bump azure/setup-kubectl from 4 to 5 ([`edc043c`](https://github.com/amrmoustafa123/opspilot/commit/edc043cc1eb84c2be0a66d32cb0dda323a48faab))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.6.2] - 2026-12-08
 
 ### 🛠️ Maintenance & Refactoring
