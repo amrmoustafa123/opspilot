@@ -3,6 +3,15 @@
 All notable changes to OpsPilot will be documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [v1.7.3] - 2026-12-23
+
+### 🛠️ Maintenance & Refactoring
+
+- chore(deps): bump actions/checkout from 4.2.2 to 7.0.1 ([`a1c4d58`](https://github.com/amrmoustafa123/opspilot/commit/a1c4d5890d62c15e4aa2bad59e9e66332e8abd00))
+
+All notable changes to OpsPilot will be documented in this file.
+This project follows [Semantic Versioning](https://semver.org/).
+
 ## [v1.6.2] - 2026-12-08
 
 ### 🛠️ Maintenance & Refactoring
